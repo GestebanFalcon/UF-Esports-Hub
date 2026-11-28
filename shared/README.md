@@ -30,7 +30,7 @@ Run `bun run test` for validation and serialization tests. Schema APIs follow th
 
 `Team` / `teamSchema` contain public team fields: `id`, `name`, `game`, `description`, and `managerId`. `TeamRecord` adds internal `Date` timestamps; `toTeam` selects only the public fields. Read schemas preserve stored text. `teamCreateSchema` and `teamUpdateSchema` trim input, reject unknown and protected fields, and accept only name, game, and description. Updates require at least one defined field.
 
-Contracts live in `src/team.ts`, following the user and profile modules. `teamResponseSchema` uses the same public shape as `teamSchema`. Roster responses contain only player IDs and display names. See [team data and route conventions](docs/teams.md) for relationships, field limits, ownership/membership rules, `/api/teams` paths, migration, and seed examples. HTTP routes are implemented separately in #18.
+Contracts live in `src/team.ts`, following the user and profile modules. `teamResponseSchema` uses the same public shape as `teamSchema`. Roster responses contain only player IDs and display names. See [team data and route conventions](docs/teams.md) for relationships, field limits, ownership/membership rules, `/api/teams` paths, migration, and seed examples. List, detail, create, and update routes are mounted in the backend; creation and updates remain forbidden by the production role lookup until role integration is available.
 
 ## Player profile contracts
 

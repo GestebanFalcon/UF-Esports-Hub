@@ -1,15 +1,30 @@
-# PBI-10 Team route integration
+# Team API integration
 
-**Not mounted:** authentication (#10), team contracts and database constraints (#15), and role permissions (#9) must be integrated first. This branch provides a route factory, validation and explicit store interface, not production-persistent team CRUD.
+The router is mounted at `teamPaths.list` (`/api/teams`) in `backend/src/app.ts`. It uses the existing `requireAuth` Bearer middleware, the canonical shared contracts in `shared/src/team.ts`, and the PostgreSQL store in `store.ts`. Apply the existing migrations before using the endpoints; no new migration is required by this integration.
 
-Routes (all authenticated): GET /api/teams -> {teams: TeamResponse[]}; GET /api/teams/:id -> TeamResponse; POST /api/teams -> 201 TeamResponse; PATCH /api/teams/:id -> TeamResponse.
+## Routes
 
-Visibility: any authenticated role can list and view all teams. Only verified **manager** accounts can create/update. No admin override is supported in this MVP: admins are denied writes unless the policy is explicitly revised and tested. No roster operations are supported.
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `/api/teams` | 200 `{ teams: TeamResponse[] }` |
+| GET | `/api/teams/:id` | 200 `TeamResponse`; 404 if absent |
+| POST | `/api/teams` | 201 `TeamResponse` and `Location: teamPaths.detail(id)` |
+| PATCH | `/api/teams/:id` | 200 `TeamResponse`; 404 if absent or not owned |
 
-Provisional fields: name 1–100, game 1–80, description 0–500. Team response also contains UUID id and managerId. Create/update bodies are strict and reject managerId, membership, role and unknown fields. Update requires at least one field.
+List/detail require a verified session for an existing account. Creation requires a current manager role. Updates require both manager access and ownership. Admin accounts have no write override. Roster routes remain reserved and are not mounted.
 
-Identity MUST come from JWT/session validation and a server-verified role; never from headers/params/body. Middleware must populate res.locals.verifiedTeamIdentity. Persistence adapter must implement atomic UPDATE ... WHERE id = supplied team AND manager_id = verified actor. Prefer indistinguishable 404 for absent or non-owned team. Add team ownership foreign key to users, unique constraints chosen by #15 and database conflict mapping to TeamConflictError. No roster mutation is in scope.
+## Remaining role dependency
 
-HTTP errors: 400 invalid UUID/payload, 401 absent/invalid session, 403 forbidden role, 404 missing/not-owned, 409 DB conflict, 500 unexpected storage failure. Errors do not expose database details.
+`TeamStore.findIdentity(userId)` receives only the UUID from `requireAuth`, checks that the account exists, and returns its trusted identity. The production implementation currently returns `role: null` because stored roles are not integrated. This permits authenticated reads and denies all POST/PATCH requests with 403. The frontend creation form stays disabled for the same reason.
 
-Before completing #18: merge #10/#15/#9, settle final schemas and auth transport, mount at /api/teams, implement Postgres TeamStore, run route tests with verified auth, verify real persistence across requests and manager A vs manager B, and record checks on integrated branch.
+Role integration must replace that null value with a current role read from trusted server data. Never derive roles from request bodies, headers, team ownership, or frontend state. Tests supply a server-side fixture lookup to exercise manager/player/admin behavior; that fixture is not mounted in the application. A deleted account returns 401 even if its JWT is still valid.
+
+## Persistence and validation
+
+`createTeamStore()` supports PostgreSQL and disposable PGlite tests. It serializes rows through `toTeam`, preserving saved text and excluding timestamps and account data. Updates apply `WHERE id = teamId AND manager_id = verifiedUserId` atomically. The store maps only the `teams_game_name_unique` constraint to `TeamConflictError`, which the router converts to a generic 409 on creation or update.
+
+UUIDs, strict write bodies, field limits, response envelopes, and errors use the canonical shared contracts. Missing and non-owned updates have the same 404 body. Unexpected failures return generic 500 errors without database details. See [team conventions](../../../../shared/docs/teams.md) for the data model and complete access rules.
+
+## Verification
+
+Run `bun run test`, `bun run typecheck`, and `bun run build` from `backend`. Tests use Node's runner, real signed JWTs, loopback HTTP servers, and disposable PostgreSQL through PGlite. They verify route mounting, role denial, public responses, persistence, ownership, uniqueness conflicts, and validation without connecting to the configured development database.

@@ -4,6 +4,9 @@ import { authRouter } from './routes/auth/index.js';
 import { handleError } from './middleware/error-handler.js';
 import { createProfileRouter, profilePaths } from './routes/profile/index.js';
 import { profileStore } from './routes/profile/store.js';
+import { createTeamRouter } from './routes/teams/index.js';
+import { teamStore } from './routes/teams/store.js';
+import { teamPaths } from '@uf-esports-hub/shared';
 
 export const app = express();
 
@@ -23,5 +26,6 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use(profilePaths.self, createProfileRouter({ store: profileStore }));
+app.use(teamPaths.list, createTeamRouter({ store: teamStore }));
 
 app.use(handleError);

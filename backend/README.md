@@ -28,7 +28,7 @@ bun run db:migrate
 
 After changing `src/db/schema.ts`, run `bun run db:generate`, review the generated SQL, then run `bun run db:migrate`. Generation does not require a running database. Migration commands follow the [Drizzle migration workflow](https://orm.drizzle.team/docs/drizzle-kit-migrate).
 
-`users` contains UUID `id`, required `username`, `email`, and `hashedPassword`, plus `role` and timestamps. Username and email have case-insensitive unique indexes. Hash passwords in the authentication layer before inserting; the schema does not perform hashing. `updatedAt` is automatically refreshed by Drizzle updates; raw SQL writers must update it explicitly.
+`users` contains UUID `id`, required `username`, `email`, and `hashedPassword`, plus timestamps. Username and email have case-insensitive unique indexes. Hash passwords in the authentication layer before inserting; the schema does not perform hashing. `updatedAt` is automatically refreshed by Drizzle updates; raw SQL writers must update it explicitly.
 
 `player_profiles` stores at most one profile per user. Its `user_id` is both the primary key and a cascading foreign key to `users.id`, so profile ownership cannot be reassigned. `display_name` is required (1–40 characters); `favorite_game` (0–60) and `bio` (0–500) are nullable. All three are public profile fields. Email, role, password hashes, and account timestamps remain in `users` and are excluded from public profile serialization. Profile update contracts accept only display name, favorite game, and bio; unknown and account fields are rejected. Credentials stay in the separate authentication contract.
 
@@ -38,7 +38,7 @@ Apply all migrations before starting the updated app. `0001_open_leader` creates
 
 `teams` stores UUID identity, name, game, description, owner UUID (`manager_id`), and timestamps. `team_memberships` links teams to users with a composite primary key that prevents duplicate roster entries. Migration `0003_team_schemas` adds these tables. The development fixture is `seeds/teams.sql` and is optional after migration.
 
-See [team data and API conventions](../shared/docs/teams.md) for field limits, uniqueness/deletion rules, shared contracts, fixture usage, and proposed `/api/teams` routes. Ownership remains independent of global roles; team endpoints and role enforcement are separate integration work in #18. Backend tests run the migrations and relational checks on disposable in-memory PostgreSQL through the test-only PGlite dependency.
+See [team data and API conventions](../shared/docs/teams.md) for field limits, uniqueness/deletion rules, shared contracts, fixture usage, and `/api/teams` routes. The list, detail, create, and update endpoints are mounted with JWT verification and PostgreSQL persistence. The production identity lookup currently returns no role, so authenticated existing accounts can read teams while writes return 403 until trusted role integration is available. See [team route integration](src/routes/teams/INTEGRATION.md). Ownership remains independent of global roles. Backend tests run the migrations and relational checks on disposable in-memory PostgreSQL through the test-only PGlite dependency.
 
 ## Checks and production
 
