@@ -51,11 +51,18 @@ export function App() {
       />
     );
   } else if (pathname === "/teams") {
-    page = <TeamsPage />;
+    page = <TeamsPage key={session?.user.id} session={session} ready={ready} />;
   } else if (pathname === "/teams/create") {
     page = <TeamCreatePage />;
   } else if (/^\/teams\/[^/]+$/.test(pathname)) {
-    page = <TeamDetailsPage />;
+    page = (
+      <TeamDetailsPage
+        key={`${session?.user.id}:${pathname}`}
+        teamId={pathname.slice("/teams/".length)}
+        session={session}
+        ready={ready}
+      />
+    );
   } else if (pathname === "/") {
     page = <HomePage />;
   }

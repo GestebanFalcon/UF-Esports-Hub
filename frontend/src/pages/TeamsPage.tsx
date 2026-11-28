@@ -1,8 +1,14 @@
 import { TeamList } from "../features/teams/components/TeamList";
 import { Arrow } from "../components/ui/Arrow";
+import type { Session } from "../features/auth/types";
+import { TeamAccess } from "../features/teams/components/TeamAccess";
+import { useTeams } from "../features/teams/use-team-query";
 import "../styles/teams.css";
 
-export function TeamsPage() {
+type TeamsPageProps = { session: Session | null; ready: boolean };
+
+export function TeamsPage({ session, ready }: TeamsPageProps) {
+  const query = useTeams(ready && !!session);
   return (
     <main className="teams-page">
       <div className="teams-heading">
@@ -13,8 +19,14 @@ export function TeamsPage() {
         </p>
         <a href="/teams/create" className="team-detail-link">Create a team <Arrow /></a>
       </div>
-      {/* Replace the unavailable state when the authenticated team routes are mounted. */}
-      <TeamList teams={[]} error="Teams are unavailable right now. Please try again later." />
+      <TeamAccess session={session} ready={ready}>
+        <TeamList
+          teams={query.data ?? []}
+          isLoading={query.isLoading}
+          error={query.error?.message}
+          onRetry={query.retry}
+        />
+      </TeamAccess>
     </main>
   );
 }

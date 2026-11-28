@@ -29,7 +29,7 @@ describe("application routes after the team merge", () => {
     ["/teams/", "Find your team"],
     ["/teams/create", "Create your team"],
     ["/teams/create/", "Create your team"],
-    ["/teams/11111111-1111-4111-8111-111111111111", "Could not load team"],
+    ["/teams/11111111-1111-4111-8111-111111111111", "Sign in required"],
     ["/missing", "This page isn’t in play."],
     ["/teams/example/nested", "This page isn’t in play."],
   ] as const) {
@@ -56,19 +56,21 @@ describe("application routes after the team merge", () => {
     expect((screen.getByRole("button", { name: "Create Team" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  test("does not present an unavailable team API as an empty collection or missing team", async () => {
+  test("signed-out team routes do not fetch data or invent empty and missing states", async () => {
+    const request = spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected request"));
     window.history.replaceState({}, "", "/teams");
     await renderApp();
-    expect(screen.getByRole("alert").textContent).toContain("Teams are unavailable");
+    expect(screen.getByRole("alert").textContent).toContain("Sign in required");
     expect(screen.queryByText("No teams available yet")).toBeNull();
 
     act(() => {
       window.history.pushState({}, "", "/teams/11111111-1111-4111-8111-111111111111");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(screen.getByRole("alert").textContent).toContain("Team details are unavailable");
+    expect(screen.getByRole("alert").textContent).toContain("Sign in required");
     expect(screen.queryByText("Team not found")).toBeNull();
     expect(screen.getByRole("link", { name: "Back to Teams" }).getAttribute("href")).toBe("/teams");
+    expect(request).not.toHaveBeenCalled();
   });
 
   test("browser navigation still selects profile editing after visiting Teams", async () => {
@@ -96,7 +98,8 @@ describe("application routes after the team merge", () => {
       user, accessToken: "test-token", tokenType: "Bearer", expiresIn: 900,
     }));
     await authClient.login({ email: user.email, password: "password123" });
-    request.mockResolvedValue(Response.json({ user }));
+    request.mockResolvedValueOnce(Response.json({ user }));
+    request.mockResolvedValue(Response.json({ teams: [] }));
     window.history.replaceState({}, "", "/teams");
     await renderApp();
     expect(await screen.findByText("Signed in as Gator")).toBeTruthy();

@@ -49,6 +49,8 @@ src/
   features/profile/       Profile editor, API client, validation, and styles
   features/teams/
     components/           Team list, details, and creation form
+    api.ts                Authenticated team requests and response validation
+    use-team-query.ts     Team loading, retry, and request cancellation
     use-team-create.ts    Shared validation and creation submission state
   pages/                  Home, authentication, profile, team, and not-found pages
   styles/                 Base, layout, and page styles with their media rules
@@ -82,9 +84,9 @@ The [PBI 3.5 cleanup note](docs/pbi-3.5-frontend-refactor.md) records this refac
 - `/teams/:id`: team detail page.
 - Other paths display a not-found page.
 
-Team navigation and pages are integrated into `src/app/App.tsx`, including trailing-slash handling and browser Back/Forward. The team list and detail components retain supplied-data, loading, error, retry, empty, and missing-team states. The mounted pages currently show an unavailable message because [the team HTTP routes](../shared/docs/teams.md#route-conventions-for-18) are separate integration work; they do not fabricate empty lists or missing teams. Creation stays disabled until trusted manager access and a creation handler are supplied. No team requests or browser-local team persistence are used yet.
+Team navigation and pages are integrated into `src/app/App.tsx`, including trailing-slash handling and browser Back/Forward. The team list and detail components retain supplied-data, loading, error, retry, empty, and missing-team states. The list and detail pages wait for session restoration and require sign-in, then load from [the mounted team HTTP routes](../shared/docs/teams.md#route-conventions-for-18) using the current Bearer token. Requests are cancelled on navigation, failures can be retried, and a detail 404 shows a missing-team state. Creation has an API handler but stays disabled until trusted manager access is integrated. No browser-local team persistence is used.
 
-The creation form uses `TeamCreate`, `teamCreateSchema`, and `teamFieldLimits` from the shared package, including the 100/80/500-character limits and trimmed write values. Its hook prevents duplicate submissions, preserves drafts on failure, displays field and status errors, and requires a valid UUID from the creation handler before navigating. The callback receives the shared create payload and returns a team ID; future HTTP integration must validate the full response with `teamResponseSchema` and obtain permissions from trusted server data.
+The creation form uses `TeamCreate`, `teamCreateSchema`, and `teamFieldLimits` from the shared package, including the 100/80/500-character limits and trimmed write values. Its hook prevents duplicate submissions, preserves drafts on failure, displays field and status errors, and requires a valid UUID from the creation handler before navigating. The callback receives the shared create payload and returns a team ID; the API client validates the full response with `teamResponseSchema`. `createTeam` and `updateTeam` use the shared write schemas and paths; role integration must obtain permissions from trusted server data before enabling creation in the UI.
 
 Registration calls `POST /api/auth/register`; login calls `/api/auth/login` on the configured backend origin. Both forms use shared Zod validation and display server messages and field errors. Successful registration directs the user to log in; successful login displays the signed-in account with a link home and a logout button in navigation.
 
@@ -94,6 +96,6 @@ The authentication client validates login responses and keeps the Bearer token a
 
 Start the backend on port 3001 and use `http://localhost:5173` for frontend development to match backend CORS. Deployment configuration and postponed password validation work are tracked in [deferred considerations](../shared/docs/deferred-considerations.md).
 
-Run `bun run typecheck` to check frontend source, build tooling, and tests. Run `bun run test` for authentication, registration, profile, application route, and team tests. This includes saved sessions, expiration, rejected tokens, logout, unavailable storage, API failures, shared team validation, creation permissions, duplicate submissions, and unavailable team routes. `bunfig.toml` preloads the Happy DOM setup before React interaction tests and cleans up rendered components after each test. Run `bun run build` for the production bundle; `bun run build --outdir <directory>` overrides its output directory.
+Run `bun run typecheck` to check frontend source, build tooling, and tests. Run `bun run test` for authentication, registration, profile, application route, and team tests. This includes saved sessions, expiration, rejected tokens, logout, unavailable storage, API failures, shared team validation, creation permissions, duplicate submissions, authenticated team browsing, request cancellation, and team API failures. `bunfig.toml` preloads the Happy DOM setup before React interaction tests and cleans up rendered components after each test. Run `bun run build` for the production bundle; `bun run build --outdir <directory>` overrides its output directory.
 
 The Bun server falls back to the app HTML for direct page navigation. When hosting `dist/` on a static host, configure an equivalent fallback to `index.html` so `/register` works on refresh.

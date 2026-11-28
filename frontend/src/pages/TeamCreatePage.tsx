@@ -1,4 +1,5 @@
 import { TeamCreateForm } from "../features/teams/components/TeamCreateForm";
+import { createTeam } from "../features/teams/api";
 import "../styles/teams.css";
 
 export function TeamCreatePage() {
@@ -12,8 +13,8 @@ export function TeamCreatePage() {
           Build your esports team and connect with players who enjoy the same games.
         </p>
       </div>
-      {/* Enable creation only after verified manager access and the team API are available. */}
-      <TeamCreateForm />
+      {/* Enable creation only after trusted manager access is available. */}
+      <TeamCreateForm onCreate={createTeam} />
     </main>
   );
 }
