@@ -9,12 +9,14 @@ import {
   type TeamCreate,
   type TeamUpdate,
   type TeamResponse,
+  type UserRole,
 } from '@uf-esports-hub/shared';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { canManageTeams } from '../../auth/permissions.js';
 
 export interface VerifiedTeamIdentity {
   id: string;
-  role: 'player' | 'manager' | 'admin' | null;
+  role: UserRole;
 }
 
 export interface TeamStore {
@@ -82,7 +84,7 @@ export function createTeamRouter({ store }: TeamRouteDependencies) {
 
   router.post('/', async (req, res) => {
     const identity = res.locals.teamIdentity as VerifiedTeamIdentity;
-    if (identity.role !== 'manager') {
+    if (!canManageTeams(identity.role)) {
       res.status(403).json({ message: 'Manager access required.' });
       return;
     }
@@ -106,7 +108,7 @@ export function createTeamRouter({ store }: TeamRouteDependencies) {
 
   router.patch('/:id', async (req, res) => {
     const identity = res.locals.teamIdentity as VerifiedTeamIdentity;
-    if (identity.role !== 'manager') {
+    if (!canManageTeams(identity.role)) {
       res.status(403).json({ message: 'Manager access required.' });
       return;
     }

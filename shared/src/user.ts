@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const userRoles = ["player", "manager", "admin"] as const;
+export const userRoleSchema = z.enum(userRoles);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
 const userIdentity = {
   id: z.uuid(),
   username: z
@@ -12,6 +16,7 @@ const userIdentity = {
 /** User data sent over JSON. Unknown fields (including password hashes) are stripped. */
 export const userSchema = z.object({
   ...userIdentity,
+  role: userRoleSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -21,6 +26,7 @@ export type User = z.infer<typeof userSchema>;
 /** Internal database row; never return this directly from an API. */
 export const userRecordSchema = z.object({
   ...userIdentity,
+  role: userRoleSchema,
   hashedPassword: z.string().min(1),
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -34,6 +40,7 @@ export function toUser(record: UserRecord): User {
     id: record.id,
     username: record.username,
     email: record.email,
+    role: record.role,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   });

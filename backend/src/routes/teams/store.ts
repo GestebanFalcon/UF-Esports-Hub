@@ -20,10 +20,9 @@ function handleWriteError(error: unknown): never {
 export function createTeamStore(database: TeamDatabase): TeamStore {
   return {
     async findIdentity(userId) {
-      const [user] = await database.select({ id: users.id }).from(users)
+      const [user] = await database.select({ id: users.id, role: users.role }).from(users)
         .where(eq(users.id, userId)).limit(1);
-      // Replace null with a trusted stored role when role integration is available.
-      return user ? { id: user.id, role: null } : null;
+      return user ?? null;
     },
     async list() {
       const rows = await database.select().from(teams).orderBy(asc(teams.name), asc(teams.id));

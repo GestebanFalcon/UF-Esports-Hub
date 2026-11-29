@@ -29,11 +29,11 @@ before(async () => {
 
 beforeEach(() => {
   mock.restoreAll();
-  mock.method(teamStore, 'findIdentity', async id => ({ id, role: null }));
+  mock.method(teamStore, 'findIdentity', async id => ({ id, role: 'player' as const }));
   mock.method(teamStore, 'list', async () => [team]);
   mock.method(teamStore, 'detail', async id => id === team.id ? team : null);
-  mock.method(teamStore, 'create', async () => assert.fail('Write without role integration'));
-  mock.method(teamStore, 'update', async () => assert.fail('Write without role integration'));
+  mock.method(teamStore, 'create', async () => assert.fail('Unexpected player write'));
+  mock.method(teamStore, 'update', async () => assert.fail('Unexpected player write'));
 });
 
 after(async () => {
@@ -55,7 +55,7 @@ test('team endpoints are mounted behind real authentication', async () => {
   assert.deepEqual(await (await fetch(`${baseUrl}${teamPaths.detail(team.id)}`, { headers })).json(), team);
 });
 
-test('mounted writes remain forbidden until trusted manager roles are integrated', async () => {
+test('mounted writes reject ordinary players and client-supplied role headers', async () => {
   for (const [method, path, body] of [
     ['POST', teamPaths.list, { name: 'New', game: 'Valorant', description: '' }],
     ['PATCH', teamPaths.detail(team.id), { name: 'New' }],

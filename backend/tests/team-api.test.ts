@@ -9,7 +9,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import { teamPaths, toTeam } from '@uf-esports-hub/shared';
 import { teams, users } from '../src/db/schema.js';
-import type { TeamStore, VerifiedTeamIdentity } from '../src/routes/teams/index.js';
+import type { TeamStore } from '../src/routes/teams/index.js';
 
 process.env.DATABASE_URL = 'postgresql://unused:unused@localhost/unused';
 process.env.JWT_SECRET = 'test-only-signing-secret-with-at-least-32-bytes';
@@ -31,21 +31,16 @@ test('team routes with verified JWTs and disposable PostgreSQL persistence', asy
   const database = drizzle(pg);
   t.after(async () => { await pg.close(); await pool.end(); });
   await migrate(database, { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) });
-  await database.insert(users).values([alice, bob, player, admin].map((id, index) => ({
-    id, username: `test-user-${index}`, email: `test-${index}@example.test`, hashedPassword: 'disabled-test-account',
+  await database.insert(users).values([
+    { id: alice, role: 'manager' as const },
+    { id: bob, role: 'manager' as const },
+    { id: player, role: 'player' as const },
+    { id: admin, role: 'admin' as const },
+  ].map((identity, index) => ({
+    ...identity, username: `test-user-${index}`, email: `test-${index}@example.test`, hashedPassword: 'disabled-test-account',
   })));
   const persistentStore = createTeamStore(database);
-  const roles = new Map<string, VerifiedTeamIdentity['role']>([
-    [alice, 'manager'], [bob, 'manager'], [player, 'player'], [admin, 'admin'],
-  ]);
-  const store: TeamStore = {
-    ...persistentStore,
-    async findIdentity(userId) {
-      const identity = await persistentStore.findIdentity(userId);
-      // Test-only trusted role source; requests never choose their role.
-      return identity ? { ...identity, role: roles.get(userId) ?? null } : null;
-    },
-  };
+  const store: TeamStore = persistentStore;
   const tokens = new Map(await Promise.all([alice, bob, player, admin, missing].map(async id => (
     [id, (await createAccessToken(id)).accessToken] as const
   ))));
@@ -115,16 +110,20 @@ test('team routes with verified JWTs and disposable PostgreSQL persistence', asy
     assert.deepEqual(await persistentStore.list(), []);
   });
 
-  await t.test('player, admin, and unavailable roles cannot write or spoof a role through headers', async () => {
-    const defaultRequest = await setup(persistentStore);
-    assert.deepEqual(await persistentStore.findIdentity(alice), { id: alice, role: null });
+  await t.test('stored roles control writes and demotion takes effect with the same JWT', async () => {
+    assert.deepEqual(await persistentStore.findIdentity(alice), { id: alice, role: 'manager' });
     for (const token of [tokens.get(player), tokens.get(admin)]) {
       assert.equal((await request('POST', '', valid, token, { 'X-Role': 'manager' })).status, 403);
       assert.equal((await request('PATCH', `/${missing}`, { name: 'Changed' }, token)).status, 403);
     }
-    assert.equal((await defaultRequest('GET')).status, 200);
-    assert.equal((await defaultRequest('POST', '', valid)).status, 403);
-    assert.equal((await defaultRequest('PATCH', `/${missing}`, { name: 'Changed' })).status, 403);
+    await database.update(users).set({ role: 'player' }).where(eq(users.id, alice));
+    try {
+      assert.equal((await request('GET')).status, 200);
+      assert.equal((await request('POST', '', valid)).status, 403);
+      assert.equal((await request('PATCH', `/${missing}`, { name: 'Changed' })).status, 403);
+    } finally {
+      await database.update(users).set({ role: 'manager' }).where(eq(users.id, alice));
+    }
   });
 
   await t.test('rejects protected fields, empty writes, invalid UUIDs, and oversized values', async () => {
