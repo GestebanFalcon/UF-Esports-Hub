@@ -5,6 +5,7 @@ import { authClient } from "../../src/features/auth/client";
 import { createTeam, getTeam, getTeams, updateTeam } from "../../src/features/teams/api";
 
 const user = {
+  role: "player" as const,
   id: "11111111-1111-4111-8111-111111111111", username: "Gator", email: "gator@example.test",
   createdAt: "2026-10-20T12:00:00Z", updatedAt: "2026-10-20T12:00:00Z",
 };

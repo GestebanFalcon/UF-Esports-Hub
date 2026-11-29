@@ -4,6 +4,7 @@ import { AuthApiError } from "../src/features/auth/api";
 import { createAuthClient } from "../src/features/auth/client";
 
 const user = {
+  role: "player" as const,
   id: "b48653da-1234-4567-89ab-123456789abc",
   username: "Gator",
   email: "player@ufl.edu",

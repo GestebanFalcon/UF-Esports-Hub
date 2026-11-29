@@ -4,6 +4,7 @@ import { AuthApiError, registerAccount } from "../src/features/auth/api";
 
 const input = { username: "Gator", email: "player@ufl.edu", password: "password123" };
 const user = {
+  role: "player" as const,
   id: "b48653da-1234-4567-89ab-123456789abc",
   username: input.username,
   email: input.email,

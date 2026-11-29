@@ -4,6 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { TeamCreatePage } from "../../src/pages/TeamCreatePage";
 import { TeamCreateForm } from "../../src/features/teams/components/TeamCreateForm";
+import type { Session } from "../../src/features/auth/types";
+
+const managerSession: Session = {
+  accessToken: "test-token", tokenType: "Bearer", expiresAt: Date.now() + 900000,
+  user: {
+    id: "11111111-1111-4111-8111-111111111111", username: "Manager", email: "manager@example.test",
+    role: "manager", createdAt: "2026-10-20T12:00:00Z", updatedAt: "2026-10-20T12:00:00Z",
+  },
+};
 
 function isSubmitDisabled(html: string): boolean {
   const button = html.match(
@@ -20,7 +29,7 @@ function isSubmitDisabled(html: string): boolean {
 describe("PBI-8: Create Team Form", () => {
   test("displays the Create Team heading", () => {
     const html = renderToStaticMarkup(
-      createElement(TeamCreatePage),
+      createElement(TeamCreatePage, { session: managerSession, ready: true }),
     );
 
     expect(html).toContain("Create your team");
@@ -39,7 +48,7 @@ describe("PBI-8: Create Team Form", () => {
 
   test("includes a link back to Teams", () => {
     const html = renderToStaticMarkup(
-      createElement(TeamCreatePage),
+      createElement(TeamCreatePage, { session: managerSession, ready: true }),
     );
 
     expect(html).toContain('href="/teams"');

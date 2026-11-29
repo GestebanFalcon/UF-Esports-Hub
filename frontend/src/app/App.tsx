@@ -53,7 +53,7 @@ export function App() {
   } else if (pathname === "/teams") {
     page = <TeamsPage key={session?.user.id} session={session} ready={ready} />;
   } else if (pathname === "/teams/create") {
-    page = <TeamCreatePage />;
+    page = <TeamCreatePage key={session?.user.id} session={session} ready={ready} />;
   } else if (/^\/teams\/[^/]+$/.test(pathname)) {
     page = (
       <TeamDetailsPage

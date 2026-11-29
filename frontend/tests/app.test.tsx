@@ -53,7 +53,7 @@ describe("application routes after the team merge", () => {
     expect(screen.getByRole("heading", { name: "Create your team" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Teams" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Back to Teams" }).getAttribute("href")).toBe("/teams");
-    expect((screen.getByRole("button", { name: "Create Team" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("heading", { name: "Sign in required" })).toBeTruthy();
   });
 
   test("signed-out team routes do not fetch data or invent empty and missing states", async () => {
@@ -88,6 +88,7 @@ describe("application routes after the team merge", () => {
 
   test("restores the signed-in header on Teams and retains logout", async () => {
     const user = {
+      role: "player" as const,
       id: "b48653da-1234-4567-89ab-123456789abc",
       username: "Gator",
       email: "player@ufl.edu",

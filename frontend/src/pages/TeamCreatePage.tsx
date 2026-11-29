@@ -1,8 +1,12 @@
 import { TeamCreateForm } from "../features/teams/components/TeamCreateForm";
 import { createTeam } from "../features/teams/api";
+import { TeamAccess } from "../features/teams/components/TeamAccess";
+import type { Session } from "../features/auth/types";
 import "../styles/teams.css";
 
-export function TeamCreatePage() {
+type TeamCreatePageProps = { session: Session | null; ready: boolean };
+
+export function TeamCreatePage({ session, ready }: TeamCreatePageProps) {
   return (
     <main className="teams-page">
       <a href="/teams" className="team-back-link"><span aria-hidden="true">←</span> Back to Teams</a>
@@ -13,8 +17,9 @@ export function TeamCreatePage() {
           Build your esports team and connect with players who enjoy the same games.
         </p>
       </div>
-      {/* Enable creation only after trusted manager access is available. */}
-      <TeamCreateForm onCreate={createTeam} />
+      <TeamAccess session={session} ready={ready}>
+        <TeamCreateForm canCreate={session?.user.role === "manager"} onCreate={createTeam} />
+      </TeamAccess>
     </main>
   );
 }

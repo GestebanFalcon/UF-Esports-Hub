@@ -5,6 +5,7 @@ import { authClient } from "../src/features/auth/client";
 import { getMyProfile, parseProfile, ProfileApiError, saveMyProfile, validateProfile } from "../src/features/profile/api";
 
 const user = {
+  role: "player" as const,
   id: "b48653da-1234-4567-89ab-123456789abc",
   username: "Gator",
   email: "player@ufl.edu",
