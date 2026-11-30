@@ -29,6 +29,8 @@ describe("application routes after the team merge", () => {
     ["/teams/", "Find your team"],
     ["/teams/create", "Create your team"],
     ["/teams/create/", "Create your team"],
+    ["/matches", "Sign in required"],
+    ["/matches/create", "Sign in required"],
     ["/teams/11111111-1111-4111-8111-111111111111", "Sign in required"],
     ["/missing", "This page isn’t in play."],
     ["/teams/example/nested", "This page isn’t in play."],
