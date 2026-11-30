@@ -39,6 +39,9 @@ export function MatchSchedulePage({
           Create a match for your team and enter the information
           about the upcoming game.
         </p>
+        <a href="/matches" className="team-detail-link">
+          View matches
+        </a>
       </div>
 
       <TeamAccess session={session} ready={ready}>

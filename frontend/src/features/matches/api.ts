@@ -1,12 +1,17 @@
 import {
   matchCreateSchema,
-  matchUpdateSchema,
-  matchResponseSchema,
   matchErrorSchema,
+  matchListQuerySchema,
+  matchListSchema,
   matchParamsSchema,
   matchPaths,
+  matchResponseSchema,
+  matchResultUpdateSchema,
+  matchUpdateSchema,
   type Match,
   type MatchCreate,
+  type MatchList,
+  type MatchResultUpdate,
   type MatchUpdate,
 } from "@uf-esports-hub/shared";
 
@@ -28,8 +33,9 @@ export class MatchApiError extends Error {
 async function requestMatch<T>(
   path: string,
   schema: { parse(value: unknown): T },
-  method: "POST" | "PATCH",
-  body: MatchCreate | MatchUpdate,
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
+  body?: MatchCreate | MatchUpdate | MatchResultUpdate,
+  signal?: AbortSignal,
 ): Promise<T> {
   const session = authClient.getSnapshot();
 
@@ -46,12 +52,17 @@ async function requestMatch<T>(
       method,
       headers: {
         Accept: "application/json",
-        "Content-Type": "application/json",
         Authorization: `${session.tokenType} ${session.accessToken}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
       },
-      body: JSON.stringify(body),
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+
     throw new MatchApiError(
       0,
       "Unable to contact the match server. Please try again.",
@@ -62,7 +73,10 @@ async function requestMatch<T>(
 
   // Handle unsuccessful requests.
   if (!response.ok) {
-    if (response.status === 401) {
+    if (
+      response.status === 401 &&
+      authClient.getSnapshot() === session
+    ) {
       authClient.logout();
     }
 
@@ -88,6 +102,28 @@ async function requestMatch<T>(
   }
 }
 
+// Load matches within one documented calendar window.
+export async function getMatches(
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<Match[]> {
+  const query = matchListQuerySchema.parse({ from, to });
+  const search = new URLSearchParams({
+    from: query.from,
+    to: query.to,
+  });
+  const response = await requestMatch<MatchList>(
+    `${matchPaths.list}?${search.toString()}`,
+    matchListSchema,
+    "GET",
+    undefined,
+    signal,
+  );
+
+  return response.matches;
+}
+
 // Create a new match.
 export async function createMatch(values: MatchCreate): Promise<Match> {
   const validated = matchCreateSchema.parse(values);
@@ -97,6 +133,42 @@ export async function createMatch(values: MatchCreate): Promise<Match> {
     matchResponseSchema,
     "POST",
     validated,
+  );
+}
+
+// Replace both scores and mark the match completed.
+export async function updateMatchResult(
+  matchId: string,
+  values: MatchResultUpdate,
+): Promise<Match> {
+  const parsedId = matchParamsSchema.safeParse({ id: matchId });
+
+  if (!parsedId.success) {
+    throw new MatchApiError(400, "Invalid match ID.");
+  }
+
+  const validated = matchResultUpdateSchema.parse(values);
+
+  return requestMatch(
+    matchPaths.result(parsedId.data.id),
+    matchResponseSchema,
+    "PUT",
+    validated,
+  );
+}
+
+// Clear the result and return the match to scheduled status.
+export async function clearMatchResult(matchId: string): Promise<Match> {
+  const parsedId = matchParamsSchema.safeParse({ id: matchId });
+
+  if (!parsedId.success) {
+    throw new MatchApiError(400, "Invalid match ID.");
+  }
+
+  return requestMatch(
+    matchPaths.result(parsedId.data.id),
+    matchResponseSchema,
+    "DELETE",
   );
 }
 

@@ -52,7 +52,11 @@ src/
     api.ts                Authenticated team requests and response validation
     use-team-query.ts     Team loading, retry, and request cancellation
     use-team-create.ts    Shared validation and creation submission state
-  pages/                  Home, authentication, profile, team, and not-found pages
+  features/matches/
+    components/           Match scheduling, editing, results, and match list
+    api.ts                Authenticated match requests and response validation
+    use-matches-query.ts  Upcoming and past match loading
+  pages/                  Home, authentication, profile, team, match, and not-found pages
   styles/                 Base, layout, and page styles with their media rules
   index.html              HTML entry point
   main.tsx                Browser entry point
@@ -82,6 +86,8 @@ The [PBI 3.5 cleanup note](docs/pbi-3.5-frontend-refactor.md) records this refac
 - `/teams`: team list page and link to team creation.
 - `/teams/create`: team creation page.
 - `/teams/:id`: team detail page.
+- `/matches`: signed-in match list for the past and next 93 days. Managers can edit matches for their own teams and enter or update results.
+- `/matches/create`: manager match scheduling form; opponents are entered by name.
 - Other paths display a not-found page.
 
 Team navigation and pages are integrated into `src/app/App.tsx`, including trailing-slash handling and browser Back/Forward. The team list and detail components retain supplied-data, loading, error, retry, empty, and missing-team states. The list and detail pages wait for session restoration and require sign-in, then load from [the mounted team HTTP routes](../shared/docs/teams.md#route-conventions-for-18) using the current Bearer token. Requests are cancelled on navigation, failures can be retried, and a detail 404 shows a missing-team state. Creation waits for session restoration and is enabled only for accounts whose validated server response has the manager role. The backend separately checks the current stored role on every write. No browser-local team persistence is used.
@@ -96,6 +102,6 @@ The authentication client validates login responses and keeps the Bearer token a
 
 Start the backend on port 3001 and use `http://localhost:5173` for frontend development to match backend CORS. Deployment configuration and postponed password validation work are tracked in [deferred considerations](../shared/docs/deferred-considerations.md).
 
-Run `bun run typecheck` to check frontend source, build tooling, and tests. Run `bun run test` for authentication, registration, profile, application route, and team tests. This includes saved sessions, expiration, rejected tokens, logout, unavailable storage, API failures, shared team validation, creation permissions, duplicate submissions, authenticated team browsing, request cancellation, and team API failures. `bunfig.toml` preloads the Happy DOM setup before React interaction tests and cleans up rendered components after each test. Run `bun run build` for the production bundle; `bun run build --outdir <directory>` overrides its output directory.
+Run `bun run typecheck` to check frontend source, build tooling, and tests. Run `bun run test` for authentication, registration, profile, application route, team, and match tests. Match requests use the documented `/api/matches` routes; those backend routes are not mounted yet and are tracked by PBI 13 and PBI 14. `bunfig.toml` preloads the Happy DOM setup before React interaction tests and cleans up rendered components after each test. Run `bun run build` for the production bundle; `bun run build --outdir <directory>` overrides its output directory.
 
 The Bun server falls back to the app HTML for direct page navigation. When hosting `dist/` on a static host, configure an equivalent fallback to `index.html` so `/register` works on refresh.

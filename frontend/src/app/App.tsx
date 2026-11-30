@@ -14,6 +14,7 @@ import { TeamDetailsPage } from "../pages/TeamDetailsPage";
 import { TeamsPage } from "../pages/TeamsPage";
 
 import { MatchSchedulePage } from "../pages/MatchSchedulePage";
+import { MatchesPage } from "../pages/MatchesPage";
 
 import "../styles/index.css";
 
@@ -90,6 +91,14 @@ export function App() {
       <TeamDetailsPage
         key={`${session?.user.id}:${pathname}`}
         teamId={pathname.slice("/teams/".length)}
+        session={session}
+        ready={ready}
+      />
+    );
+  } else if (pathname === "/matches") {
+    page = (
+      <MatchesPage
+        key={session?.user.id}
         session={session}
         ready={ready}
       />
