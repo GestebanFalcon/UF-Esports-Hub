@@ -3,15 +3,58 @@ import { fileURLToPath } from "node:url";
 
 const frontendDirectory = fileURLToPath(new URL("..", import.meta.url));
 
+async function developmentScripts(configure: string): Promise<string[]> {
+  const server = Bun.spawn({
+    cmd: [process.execPath, "--hot", "--eval", `${configure} await import("./src/server.ts");`],
+    cwd: frontendDirectory,
+    env: { ...process.env, PORT: "0", NODE_ENV: "development" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const deadline = setTimeout(() => server.kill(), 15_000);
+  const reader = server.stdout.getReader();
+
+  try {
+    const decoder = new TextDecoder();
+    let output = "";
+    let origin: string | undefined;
+    while (!origin) {
+      const { value, done } = await reader.read();
+      if (done) {
+        throw new Error(`Development server failed to start: ${await new Response(server.stderr).text()}`);
+      }
+      output += decoder.decode(value, { stream: true });
+      origin = /UF Esports Hub running at (http:\/\/[^\s]+)/.exec(output)?.[1];
+    }
+
+    const response = await Bun.fetch(origin);
+    expect(response.ok).toBe(true);
+    const html = await response.text();
+    const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)];
+    expect(scripts.length).toBeGreaterThan(0);
+    return await Promise.all(scripts.map(async ([, path]) => {
+      const script = await Bun.fetch(new URL(path!, origin));
+      expect(script.ok).toBe(true);
+      return script.text();
+    }));
+  } finally {
+    clearTimeout(deadline);
+    reader.releaseLock();
+    server.kill();
+    await server.exited;
+  }
+}
+
 for (const [description, configuredOrigin, expectedOrigin] of [
   ["unset", undefined, "http://localhost:3001"],
   ["blank", "   ", "http://localhost:3001"],
   ["custom with trailing slashes", " https://api.example.test:8443/// ", "https://api.example.test:8443"],
 ] as const) {
+  const configure = configuredOrigin === undefined
+    ? "delete process.env.BUN_PUBLIC_API_ORIGIN;"
+    : `process.env.BUN_PUBLIC_API_ORIGIN = ${JSON.stringify(configuredOrigin)};`;
+
   test(`uses the ${description} API origin in runtime clients and browser bundles`, () => {
-    const configure = configuredOrigin === undefined
-      ? "delete process.env.BUN_PUBLIC_API_ORIGIN;"
-      : `process.env.BUN_PUBLIC_API_ORIGIN = ${JSON.stringify(configuredOrigin)};`;
     const result = Bun.spawnSync({
       cmd: [process.execPath, "--eval", `
         ${configure}
@@ -57,4 +100,11 @@ for (const [description, configuredOrigin, expectedOrigin] of [
       browserTeams: `${expectedOrigin}/api/teams`,
     });
   });
+
+  test(`serves the ${description} API origin without Node globals during development`, async () => {
+    const scripts = await developmentScripts(configure);
+    const source = scripts.join("\n");
+    expect(source.includes("process.env.BUN_PUBLIC_API_ORIGIN")).toBe(false);
+    expect(source.includes(JSON.stringify(expectedOrigin))).toBe(true);
+  }, 20_000);
 }

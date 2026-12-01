@@ -29,7 +29,7 @@ BUN_PUBLIC_API_ORIGIN=https://api.example.com
 
 Authentication derives `AUTH_API_URL` from that origin. Other features use `apiUrl()` with their shared paths, such as `apiUrl(profilePaths.self)` or, when team requests are integrated, `apiUrl(teamPaths.list)`.
 
-Bun [embeds public configuration during bundling](https://bun.com/docs/bundler/html-static#inline-environment-variables). `scripts/api-origin-plugin.ts` supplies the resolved origin, including the default when the variable is unset, to both the Bun server and production build. Restart `bun run dev` or `bun run start` after changing the value; rebuild `dist/` when using static hosting. Replace any previous `VITE_API_URL` setting with `BUN_PUBLIC_API_ORIGIN`.
+Bun [embeds public configuration during bundling](https://bun.com/docs/bundler/html-static#inline-environment-variables). `scripts/api-origin-plugin.ts` replaces the API origin setting with a string literal when loading the configuration module, including the default when the variable is unset. This works for development with HMR, the production server, and static builds; changing `build.config.define` in the plugin does not apply to the development HTML bundler. Restart `bun run dev` or `bun run start` after changing the value; rebuild `dist/` when using static hosting. Replace any previous `VITE_API_URL` setting with `BUN_PUBLIC_API_ORIGIN`.
 
 ## Project structure
 
