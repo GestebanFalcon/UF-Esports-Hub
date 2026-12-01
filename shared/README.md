@@ -1,41 +1,37 @@
-# Shared user contracts
+# Shared API contracts
 
-Local package used by the frontend and backend. Zod is the source of truth for the TypeScript types.
+`@uf-esports-hub/shared` defines the data that the frontend sends and the backend returns. Its Zod schemas validate values at runtime and supply the TypeScript types used by both apps. PostgreSQL tables and migrations live in the backend.
 
-Install dependencies with `bun install` in this folder, then run `bun run build`. Run `bun install` in the frontend and backend to link the package. Their dev/build scripts rebuild shared automatically. While editing shared during an active dev session, run `bun run dev` here in another terminal to watch for changes.
+## Setup
 
-Build shared before installing the app dependencies on a fresh checkout. After adding new shared files or exports, rebuild shared and rerun `bun install` in both apps so Bun refreshes the local package files.
+From the repository root, build the package before installing dependencies in either app.
 
-```ts
-import { userSchema, toUser, type User } from '@uf-esports-hub/shared';
-
-// Backend: convert a Drizzle user row to validated JSON-safe data.
-const response = toUser(databaseRow);
-
-// Frontend: validate JSON received from the API.
-const user: User = userSchema.parse(await responseFromApi.json());
+```sh
+cd shared
+bun install
+bun run build
 ```
 
-`User` / `userSchema` contain `id`, `username`, `email`, `createdAt`, and `updatedAt`. Timestamps are ISO UTC strings. Parsing strips unknown fields, including `hashedPassword`.
+Both apps depend on `file:../shared` and import from `@uf-esports-hub/shared`. The package exposes compiled JavaScript and type declarations from `dist/` through [src/index.ts](src/index.ts), its source entry point. The apps rebuild shared before development, tests, typechecks, and builds. During an active development session, `bun run dev` in this package watches for changes. After adding or renaming files or exports, rebuild shared and rerun `bun install` in both apps to refresh their local copies.
 
-`UserRecord` / `userRecordSchema` match the database row: timestamps are `Date` objects and `hashedPassword` is required. Use these internally; call `toUser` before sending a row to the frontend. Hashing stays in the backend authentication layer. These schemas validate data without changing username or email casing.
+## Contract map
 
-`NewUser` remains inferred from Drizzle in the backend because database defaults make insert fields optional. Profile and membership fields can be added later. No database migration is required by this package.
+| Module | What it defines |
+| --- | --- |
+| [user.ts](src/user.ts) | Account identity and roles. `toUser` selects account fields and converts database timestamps to ISO UTC strings. Password hashes stay in the record. [Roles and grants](docs/roles.md) |
+| [auth.ts](src/auth.ts) | Registration and login forms, request bodies, success envelopes, and field errors. Registration checks password confirmation in the form and strips it from the API body. |
+| [profile.ts](src/profile.ts) | The signed-in player's profile and editable fields. The response contains display name, favorite game, and bio. On PATCH, omission preserves a value and `null` clears either optional field. [Profile API](../backend/src/routes/profile/INTEGRATION.md) |
+| [team.ts](src/team.ts) | Team details, list and write shapes, paths, and roster member identity. Ownership and roster membership are independent. The roster contract anticipates a future endpoint. [Teams](docs/teams.md) |
+| [match.ts](src/match.ts) | Fixtures, bounded calendar queries, scheduling edits, and score pairs. `toMatch` converts the stored date to UTC text and groups the two score columns into a nullable result. [Match lifecycle](docs/matches.md#lifecycle-and-concurrency) |
 
-Run `bun run test` for validation and serialization tests. Schema APIs follow the [Zod documentation](https://zod.dev/api).
+## Following a contract through the app
 
-## Authentication contracts
+For a team creation request, both the [frontend client](../frontend/src/features/teams/api.ts) and the [backend router](../backend/src/routes/teams/index.ts) validate the body with `teamCreateSchema`. It trims name, game, and description and rejects extra fields. The server supplies the owner's ID from the verified session. The [team store](../backend/src/routes/teams/store.ts) calls `toTeam` to select the public fields. The client parses that JSON with `teamResponseSchema`, which preserves saved text.
 
-All exports below are available from `@uf-esports-hub/shared`; their types are inferred from Zod.
+Use the schema for the endpoint's actual response. A team detail is a bare `Team`, a list is `{ teams }`, and an account lookup is `{ user }`. `User` contains authenticated account data, including email. Profile and roster serializers each expose a narrower set of fields.
 
-| Schema | Type | Purpose |
-| --- | --- | --- |
-| `registerSchema` | `RegisterInput` | Registration form with password confirmation |
-| `registerRequestSchema` | `RegisterRequest` | Username, email, password; strips confirmation and unknown fields |
-| `loginSchema` | `LoginInput` | Email and nonempty password for the login form |
-| `loginRequestSchema` | `LoginRequest` | Login API body, same shape as the form |
-| `registerResponseSchema` | `RegisterResponse` | Registration success body containing a public `user` |
-| `loginResponseSchema` | `LoginResponse` | Login success body containing a public `user` |
-| `authErrorSchema` | `AuthError` | Error `message` and optional `fieldErrors` |
+## Changing a contract
 
-Registration requires at least eight password characters. Login only requires a nonempty password so it can accept existing credentials without applying a new-account policy. Neither schema trims or changes passwords. The frontend currently previews these flows; backend authentication endpoints and session handling are not implemented.
+1. Edit the domain module and its inferred types. Export new public symbols through [src/index.ts](src/index.ts). The [shared conventions](../CONTRIBUTING.md#shared-contracts) cover naming, strict resource writes, public serialization, and NodeNext imports.
+2. Check the backend and frontend call sites. A schema can validate a score pair, but the backend must check stored match status and current ownership. The server also enforces bcrypt's [72-byte password limit](docs/deferred-considerations.md#align-password-validation).
+3. Run `bun run test`, `bun run typecheck`, and `bun run build` here and in both consumers. [Shared tests](tests) cover write boundaries, read-value preservation, and the exact public fields.

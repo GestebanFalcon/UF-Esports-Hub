@@ -8,6 +8,41 @@
       "when": 1792541863896,
       "tag": "0000_initial_users",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793243808569,
+      "tag": "0001_open_leader",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795591921108,
+      "tag": "0002_backfill_player_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795643447133,
+      "tag": "0003_team_schemas",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795858300388,
+      "tag": "0004_user_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796095279852,
+      "tag": "0005_match_schemas",
+      "breakpoints": true
     }
   ]
 }

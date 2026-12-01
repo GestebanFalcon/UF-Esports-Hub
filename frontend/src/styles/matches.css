@@ -1,0 +1,113 @@
+.matches-page .teams-heading {
+  max-width: 900px;
+}
+.matches-sections {
+  display: grid;
+  gap: 36px;
+}
+.matches-sections h2 {
+  margin-bottom: 16px;
+}
+.match-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.match-card {
+  padding: 24px;
+}
+.match-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.match-card-heading h3 {
+  margin: 8px 0 0;
+  font-size: 19px;
+}
+.match-card-heading .team-game {
+  margin: 0;
+}
+.match-status {
+  padding: 4px 10px;
+  border: 1px solid #475569;
+  border-radius: 999px;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.match-status-completed {
+  border-color: #166534;
+  color: #86efac;
+}
+.match-status-cancelled {
+  border-color: #7f1d1d;
+  color: #fca5a5;
+}
+.match-information {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+.match-information dt {
+  color: #8fb8ff;
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.match-information dd {
+  margin: 6px 0 0;
+  color: #e2e8f0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.match-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.match-actions .team-button {
+  width: auto;
+}
+.match-text-button {
+  padding: 10px 12px;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  background: transparent;
+  color: #a9c5ff;
+  font: inherit;
+}
+.match-text-button:hover:enabled {
+  border-color: #568aff;
+  color: white;
+}
+.match-text-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.match-score-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.match-edit-form,
+.match-result-form {
+  border-top: 1px solid #334155;
+  padding-top: 24px;
+}
+.match-card .match-edit-form,
+.match-card .match-result-form {
+  margin-top: 24px;
+}
+@media (max-width: 700px) {
+  .match-grid,
+  .match-score-fields {
+    grid-template-columns: 1fr;
+  }
+  .match-card-heading {
+    flex-direction: column;
+  }
+}
