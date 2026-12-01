@@ -162,7 +162,7 @@ test('PBI-13 match API: authenticated routes and disposable PostgreSQL persisten
     assert.equal(stored.teamScore, 2);
   });
 
-  await t.test('deleted actor or downgraded role loses access immediately', async () => {
+  await t.test('downgraded role immediately loses manager write access', async () => {
     await database.update(users).set({ role: 'player' }).where(eq(users.id, alice));
     assert.equal((await request('POST', '', valid, asAlice)).status, 403);
     await database.update(users).set({ role: 'manager' }).where(eq(users.id, alice));
