@@ -59,3 +59,14 @@ export type {
   LoginResponse,
   AuthError,
 } from "./auth.js";
+
+export {
+  matchPaths, matchFieldLimits, matchListMaxDays, matchStatusSchema, matchResultSchema,
+  matchResultUpdateSchema, matchSchema, matchResponseSchema, matchListSchema,
+  matchCreateSchema, matchUpdateSchema, matchRecordSchema, matchParamsSchema,
+  matchListQuerySchema, matchErrorSchema, toMatch,
+} from "./match.js";
+export type {
+  MatchStatus, MatchResult, MatchResultUpdate, Match, MatchResponse, MatchList,
+  MatchCreate, MatchUpdate, MatchRecord, MatchParams, MatchListQuery, MatchError,
+} from "./match.js";
