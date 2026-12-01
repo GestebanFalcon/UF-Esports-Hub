@@ -52,6 +52,10 @@ See [role and seed conventions](../shared/docs/roles.md) for upgrade preservatio
 
 See [match data and API conventions](../shared/docs/matches.md) for the single-table decision, shared contracts, lifecycle, calendar windows, permissions, and routes. Authenticated calendar/detail reads, match creation/editing/deletion, and result replacement/clearing are mounted at `/api/matches`; see [match route integration](src/routes/matches/README.md). Writes require the current stored manager role and ownership of the match's team. Migration and HTTP persistence tests use disposable PGlite databases and do not touch the configured development database.
 
+## Tournaments (PBI 15)
+
+The [tournament API handoff](docs/tournaments.md) defines the planned routes for PBI #42.
+
 ## Checks and production
 
 ```sh

@@ -79,6 +79,8 @@ The [PBI 3.5 cleanup note](docs/pbi-3.5-frontend-refactor.md) records this refac
 
 ## Pages
 
+The [tournament page specification](docs/tournaments.md) covers planned player and manager interactions for PBI #41.
+
 - `/`: minimal landing page with a link to registration.
 - `/register`: username, email, password, and confirmation form with shared Zod validation and password visibility controls.
 - `/login`: email and password form with shared Zod validation and password visibility controls.

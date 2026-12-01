@@ -86,6 +86,13 @@ export type {
 } from "./match.js";
 
 export {
+  tournamentPaths,
+  tournamentParamsSchema,
+  tournamentErrorSchema,
+} from "./tournament.js";
+export type { TournamentParams, TournamentError } from "./tournament.js";
+
+export {
   registerSchema,
   registerRequestSchema,
   registerResponseSchema,
