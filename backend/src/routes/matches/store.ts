@@ -55,7 +55,7 @@ export function createMatchStore(database: MatchDatabase): MatchStore {
           // Lock the parent team until the insert completes, avoiding owner-transfer/deletion races.
           const [owned] = await tx.select({ id: teams.id }).from(teams)
             .where(and(eq(teams.id, input.teamId), eq(teams.managerId, ownerId)))
-            .for('update').limit(1);
+            .limit(1).for('update');
           if (!owned) return null;
           const [record] = await tx.insert(matches).values({
             teamId: owned.id,
