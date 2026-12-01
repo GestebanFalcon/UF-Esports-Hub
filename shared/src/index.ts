@@ -86,11 +86,36 @@ export type {
 } from "./match.js";
 
 export {
+  tournamentFieldLimits,
+  tournamentStatusSchema,
+  tournamentCreateSchema,
+  tournamentUpdateSchema,
+  tournamentListQuerySchema,
+  tournamentSummarySchema,
+  tournamentSchema,
+  tournamentResponseSchema,
+  tournamentListSchema,
+  tournamentRecordSchema,
+  tournamentStatusAt,
+  toTournamentSummary,
+  toTournament,
   tournamentPaths,
   tournamentParamsSchema,
   tournamentErrorSchema,
 } from "./tournament.js";
-export type { TournamentParams, TournamentError } from "./tournament.js";
+export type {
+  TournamentStatus,
+  TournamentCreate,
+  TournamentUpdate,
+  TournamentListQuery,
+  TournamentSummary,
+  Tournament,
+  TournamentResponse,
+  TournamentList,
+  TournamentRecord,
+  TournamentParams,
+  TournamentError,
+} from "./tournament.js";
 
 export {
   registerSchema,

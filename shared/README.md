@@ -23,6 +23,7 @@ Both apps depend on `file:../shared` and import from `@uf-esports-hub/shared`. T
 | [profile.ts](src/profile.ts) | The signed-in player's profile and editable fields. The response contains display name, favorite game, and bio. On PATCH, omission preserves a value and `null` clears either optional field. [Profile API](../backend/src/routes/profile/INTEGRATION.md) |
 | [team.ts](src/team.ts) | Team details, list and write shapes, paths, and roster member identity. Ownership and roster membership are independent. The roster contract anticipates a future endpoint. [Teams](docs/teams.md) |
 | [match.ts](src/match.ts) | Fixtures, bounded calendar queries, scheduling edits, and score pairs. `toMatch` converts the stored date to UTC text and groups the two score columns into a nullable result. [Match lifecycle](docs/matches.md#lifecycle-and-concurrency) |
+| [tournament.ts](src/tournament.ts) | Event listings, organizer edits, UTC dates, derived status, and summary/detail serializers. [Tournament specification](docs/tournaments.md) |
 
 ## Following a contract through the app
 

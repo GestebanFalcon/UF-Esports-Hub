@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { matchFieldLimits, userRoles, type MatchStatus } from '@uf-esports-hub/shared';
+import { matchFieldLimits, tournamentFieldLimits, userRoles, type MatchStatus } from '@uf-esports-hub/shared';
 import {
   check,
   index,
@@ -109,6 +109,27 @@ export const matches = pgTable('matches', {
   )`),
 ]);
 
+export const tournaments = pgTable('tournaments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  organizerId: uuid('organizer_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  name: varchar('name', { length: tournamentFieldLimits.name }).notNull(),
+  game: varchar('game', { length: tournamentFieldLimits.game }).notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true, precision: 3 }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true, precision: 3 }).notNull(),
+  location: varchar('location', { length: tournamentFieldLimits.location }).default('').notNull(),
+  description: varchar('description', { length: tournamentFieldLimits.description }).default('').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+    .$onUpdate(() => new Date()),
+}, (table) => [
+  index('tournaments_starts_at_id_idx').on(table.startsAt, table.id),
+  index('tournaments_ends_at_id_idx').on(table.endsAt.desc(), table.id),
+  index('tournaments_organizer_id_idx').on(table.organizerId),
+  check('tournaments_name_not_blank', sql`${table.name} ~ '[^[:space:]]'`),
+  check('tournaments_game_not_blank', sql`${table.game} ~ '[^[:space:]]'`),
+  check('tournaments_date_range', sql`isfinite(${table.startsAt}) AND isfinite(${table.endsAt}) AND ${table.endsAt} > ${table.startsAt}`),
+]);
+
 export type { User, UserRecord } from '@uf-esports-hub/shared';
 export type DatabaseUser = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
@@ -118,3 +139,5 @@ export type DatabaseTeamMembership = typeof teamMemberships.$inferSelect;
 export type NewTeamMembership = typeof teamMemberships.$inferInsert;
 export type DatabaseMatch = typeof matches.$inferSelect;
 export type NewMatch = typeof matches.$inferInsert;
+export type DatabaseTournament = typeof tournaments.$inferSelect;
+export type NewTournament = typeof tournaments.$inferInsert;
