@@ -1,88 +1,79 @@
 # UF Esports Hub backend
 
-Express + TypeScript API with Drizzle ORM and PostgreSQL. Dependencies are managed with Bun; Node.js 22+ runs the built server.
-
-Follow the repository's [code conventions](../CONTRIBUTING.md), including [backend and database guidance](../CONTRIBUTING.md#backend-and-database).
+The Express API handles authentication, player profiles, teams, and matches. Bun manages packages and scripts. Node.js runs the compiled server. Drizzle maps TypeScript records to PostgreSQL.
 
 ## Setup
 
+Build the [shared package](../shared/README.md#setup) first. From the repository root, install the API and copy the environment template.
+
 ```sh
-cd ../shared
-bun install
-bun run build
-cd ../backend
+cd backend
 bun install
 cp .env.example .env
-bun run dev
 ```
 
-Set `DATABASE_URL` in `.env` to your PostgreSQL connection string and create the database before applying migrations. Set `JWT_SECRET` to a random secret generated with `openssl rand -hex 32`; the server refuses to start without a secret of at least 32 bytes. `JWT_EXPIRES_IN_SECONDS` defaults to 900 (15 minutes) and accepts integers from 1 to 86400. `PORT` defaults to 3001. `GET /health` returns `{ "status": "ok" }` and only checks the API process, not the database connection.
+Create a PostgreSQL database, then set these values in `.env`.
 
-## Migrations
-
-The initial migration is checked into `drizzle/` and is ready to apply:
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Connection string for the database you created |
+| `JWT_SECRET` | At least 32 bytes of random secret material. Generate a value with `openssl rand -hex 32`. |
+| `JWT_EXPIRES_IN_SECONDS` | Optional integer from 1 to 86400. Defaults to 900 (15 minutes). |
+| `PORT` | Defaults to 3001. Browser CORS allows `http://localhost:5173`. |
 
 ```sh
 bun run db:migrate
+bun run dev
 ```
 
-After changing `src/db/schema.ts`, run `bun run db:generate`, review the generated SQL, then run `bun run db:migrate`. Generation does not require a running database. Migration commands follow the [Drizzle migration workflow](https://orm.drizzle.team/docs/drizzle-kit-migrate).
+`GET /health` returns `{"status":"ok"}` while the process is serving requests. Use a database-backed route to verify persistence. For a production build, run `bun run build` followed by `bun run start` (Node.js 22+).
 
-`users` contains UUID `id`, required `username`, `email`, and `hashedPassword`, plus a required role (player by default) and timestamps. Username and email have case-insensitive unique indexes. Hash passwords in the authentication layer before inserting; the schema does not perform hashing. `updatedAt` is automatically refreshed by Drizzle updates; raw SQL writers must update it explicitly.
+## Request flow
 
-`player_profiles` stores at most one profile per user. Its `user_id` is both the primary key and a cascading foreign key to `users.id`, so profile ownership cannot be reassigned. `display_name` is required (1–40 characters); `favorite_game` (0–60) and `bio` (0–500) are nullable. All three are public profile fields. Email, role, password hashes, and account timestamps remain in `users` and are excluded from public profile serialization. Profile update contracts accept only display name, favorite game, and bio; unknown and account fields are rejected. Credentials stay in the separate authentication contract.
+[app.ts](src/app.ts) sets CORS, caps JSON bodies at 10 KB, mounts the feature routers, and installs the error handler. [index.ts](src/index.ts) starts the listener. Tests can import the app separately.
 
-Apply all migrations before starting the updated app. `0001_open_leader` creates the profile table; `0002_backfill_player_profiles` initializes missing profiles for existing users while preserving saved profiles. New registrations create the user and profile together in a transaction. Initial display names come from usernames, shortened to fit the shared limit; favorite game and bio start as null.
+| Location | Responsibility |
+| --- | --- |
+| [auth/](src/auth) and [middleware/](src/middleware) | Sign and verify tokens, check the manager role, limit auth requests, and translate parser errors into JSON. |
+| [routes/auth/](src/routes/auth) | Account handlers query Drizzle directly. Registration creates the user and initial profile in one transaction. |
+| [routes/profile/](src/routes/profile), [routes/teams/](src/routes/teams), [routes/matches/](src/routes/matches) | Router factories accept a store. Routers validate HTTP input and map outcomes to status codes. Stores scope queries to the actor and serialize records for the response. |
+| [db/schema.ts](src/db/schema.ts) and [drizzle/](drizzle) | Table definitions and versioned SQL migrations. [db/index.ts](src/db/index.ts) creates the connection pool. |
 
-## Teams (PBI 7)
+Protected routes take the verified user ID from `res.locals.userId`. Team and match routes look up the current account role on each request. A manager's update must also match the team's current owner in the database. Demoting a manager takes effect on the next request, even with the same token.
 
-`teams` stores UUID identity, name, game, description, owner UUID (`manager_id`), and timestamps. `team_memberships` links teams to users with a composite primary key that prevents duplicate roster entries. Migration `0003_team_schemas` adds these tables. The development fixture is `seeds/teams.sql` and is optional after migration.
+## Mounted routes
 
-See [team data and API conventions](../shared/docs/teams.md) for field limits, uniqueness/deletion rules, shared contracts, fixture usage, and `/api/teams` routes. The list, detail, create, and update endpoints are mounted with JWT verification and PostgreSQL persistence. The identity lookup reads the current stored role on each request. Existing accounts can read teams; only managers can create teams or update their own teams. Admins have no team-write override. See [team route integration](src/routes/teams/INTEGRATION.md). Ownership remains independent of global roles. Backend tests run the migrations and relational checks on disposable in-memory PostgreSQL through the test-only PGlite dependency.
-
-## Roles and development data
-
-Migration `0004_user_roles` gives existing and new accounts the player role without replacing saved data. After applying migrations, use `bun run db:seed` for optional team fixtures. Register a real development account and explicitly grant manager access with `bun run users:set-role --user-id <UUID> --role manager`. Reload the frontend after a role change. Both development commands are disabled when `NODE_ENV=production`.
-
-See [role and seed conventions](../shared/docs/roles.md) for upgrade preservation, explicit grants, seeded disabled accounts, and production considerations.
-
-## Matches (PBI 11)
-
-`matches` links one team to a named opponent and stores scheduling fields, status, and a nullable score pair. Completed matches require both scores; scheduled and cancelled matches forbid scores. Migration `0005_match_schemas` adds the table, calendar indexes, and database checks after `0004_user_roles`. A referenced team cannot be deleted until its matches are explicitly removed. Ownership follows the team's current manager.
-
-See [match data and API conventions](../shared/docs/matches.md) for the single-table decision, shared contracts, lifecycle, calendar windows, permissions, and routes. Authenticated calendar/detail reads, match creation/editing/deletion, and result replacement/clearing are mounted at `/api/matches`; see [match route integration](src/routes/matches/README.md). Writes require the current stored manager role and ownership of the match's team. Migration and HTTP persistence tests use disposable PGlite databases and do not touch the configured development database.
+| Path | Operations | Details |
+| --- | --- | --- |
+| `/api/auth` | Register, log in, read the signed-in account | [Authentication](#authentication) |
+| `/api/me/profile` | GET or PATCH the caller's profile. A missing profile returns 404. | [Profile fields and responses](src/routes/profile/INTEGRATION.md) |
+| `/api/teams` | List, read by ID, create, and update. The roster path is reserved for future use. | [Team endpoints and ownership](src/routes/teams/INTEGRATION.md) |
+| `/api/matches` | List by date range, read by ID, create, edit, delete, replace or clear results. | [Match endpoints, status conflicts, and locking](src/routes/matches/README.md) |
 
 ## Tournaments (PBI 15)
 
 The [tournament API handoff](docs/tournaments.md) defines the planned routes for PBI #42.
 
-## Checks and production
-
-```sh
-bun run typecheck
-bun run test
-bun run build
-bun run start
-```
-
-Import `db` from `src/db/index.ts` for database queries. Authentication routes live in `src/routes/auth/`: `index.ts` defines the router mounted at `/api/auth`, and `register.ts` handles `POST /api/auth/register`. Keep application middleware and router mounting in `src/app.ts`.
-
-Shared validation and types come from `@uf-esports-hub/shared`: use `UserRecord` for database rows and `toUser(row)` to produce the JSON-safe `User` without `hashedPassword`. Dev/build/typecheck scripts rebuild shared first. See [shared contracts](../shared/README.md).
-
 ## Authentication
 
-- `POST /api/auth/register`: `{ "username": "Gator", "email": "player@ufl.edu", "password": "password123" }`. Returns `201` with `{ "user": ... }`. Passwords are bcrypt-hashed at cost 12 and limited to 72 UTF-8 bytes.
-- `POST /api/auth/login`: `{ "email": "player@ufl.edu", "password": "password123" }`. Email matching ignores case; passwords are preserved exactly. Uses the shared `loginRequestSchema` and returns `200` matching `loginResponseSchema`: `{ "user": ..., "accessToken": "...", "tokenType": "Bearer", "expiresIn": 900 }`. Incorrect credentials return the same `401` message for unknown users and incorrect passwords. Invalid input returns `400` with `message` and `fieldErrors`. Unsupported body charsets or encodings return JSON `415` errors.
-- `GET /api/auth/me`: send `Authorization: Bearer <accessToken>`. Returns `{ "user": ... }`; missing, expired, invalid tokens and deleted users return `401` with a `WWW-Authenticate` header.
+| Request | Success |
+| --- | --- |
+| `POST /api/auth/register` with username, email, and password | 201 with `{ user }`. The new player gets a profile initialized from the username. |
+| `POST /api/auth/login` with email and password | 200 with `{ user, accessToken, tokenType, expiresIn }`. Email matching ignores case. |
+| `GET /api/auth/me` with `Authorization: Bearer <accessToken>` | 200 with `{ user }`. A missing, expired, or invalid token or a deleted account returns 401. |
 
-JWTs use HS256, a user UUID in `sub`, unique token IDs, issued-at and expiry timestamps, and fixed issuer/audience checks. Tokens contain no passwords or profile information. Authentication responses use `Cache-Control: no-store`. There are no refresh tokens or server-side logout/revocation: log in again after expiration; rotating the signing secret invalidates existing tokens.
+Passwords are preserved exactly. The server limits them to 72 UTF-8 bytes and uses bcrypt at cost 12. Login returns the same 401 for an unknown email or incorrect password. Invalid inputs return 400 with field errors. Auth responses set `Cache-Control: no-store`.
 
-Protect future routes by mounting `requireAuth` from `src/middleware/require-auth.ts` before their handler. Read the verified UUID from `res.locals.userId` (typed with `AuthLocals`); apply account existence and resource permissions as needed, as `/me` does.
+HS256 tokens identify the user by UUID in `sub` and have a unique ID, issuer, audience, issue time, and expiry. Expiry requires another login. Logout clears the browser session. An issued token stays usable until expiry or signing-secret rotation.
 
-GET and PATCH `/api/me/profile` use `createProfileRouter({ store: profileStore })`. The router runs `requireAuth` directly and the PostgreSQL store scopes both reads and updates to the verified user ID. PATCH accepts partial updates and never creates a missing profile. See [profile integration](src/routes/profile/INTEGRATION.md).
+[Rate limits](src/middleware/auth-rate-limit.ts) allow 50 registrations per IP per hour. Login allows 10 failures per IP/email pair and 300 total attempts per IP per 15 minutes. A 429 includes `Retry-After`. Counters are per process. A multi-instance deployment needs a shared store for consistent limits. Configure trusted proxies for the deployment topology and serve the API over HTTPS.
 
-Registration allows 50 requests per IP per hour, counting successes and failures. Login allows 10 failed requests per IP/email pair per 15 minutes; email casing does not create a new quota, and successful logins do not consume the failure quota. A separate ceiling of 300 total login requests per IP per 15 minutes limits requests across different emails and includes successes. The quotas are independent, so registration traffic does not consume login allowances and one email's failures do not exhaust another email's failure quota. Limits return JSON `429` and `Retry-After`. IPv6 addresses are grouped into /56 subnets, following the library's default policy. The default rate-limit stores are in memory per server process. For multiple instances, configure shared stores; behind a reverse proxy, configure Express `trust proxy` for the actual trusted proxy topology before relying on client IP limits. Use HTTPS in deployment.
+## Migrations and development data
 
-The frontend and server use **email/password**. The frontend calls the login API, validates `accessToken`, `tokenType`, and `expiresIn`, and verifies saved sessions with `/me`. See [frontend authentication](../frontend/README.md) and [deferred considerations](../shared/docs/deferred-considerations.md).
+After editing the schema, run `bun run db:generate`, review the SQL and metadata, then apply it with `bun run db:migrate`. The migration chain initializes profiles for older accounts and assigns existing users the player role. See the [database conventions](../CONTRIBUTING.md#backend-and-database).
 
-`bun run test` runs HTTP tests against the real Express app, bcrypt, and JWT implementation, with stubbed database queries and test-only configuration. It covers account/profile registration, public serialization, credential failures, validation, expired/forged tokens, mounted profile routes and ownership filters, rate limiting, and configuration. It does not require or connect to PostgreSQL. Apply the migrations before checking real persistence through the running app.
+For sample teams, run `bun run db:seed`. Fixture accounts have disabled logins. To test writes, register a development user and run `bun run users:set-role --user-id <UUID> --role manager`. Both commands are disabled in production. [Role and fixture details](../shared/docs/roles.md)
+
+## Verification
+
+Run `bun run test`, `bun run typecheck`, and `bun run build` from this package. HTTP tests use Node's test runner and signed test tokens. Store stubs cover HTTP behavior. Disposable PGlite databases exercise migrations, constraints, and team/match persistence. PGlite serializes transactions, so cross-connection lock behavior requires PostgreSQL.

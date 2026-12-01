@@ -1,109 +1,59 @@
 # UF Esports Hub frontend
 
-React frontend served and bundled with Bun. Dark blue and black theme with responsive layouts.
-
-Follow the repository's [code conventions](../CONTRIBUTING.md), including [frontend guidance](../CONTRIBUTING.md#frontend).
+The React app lets players manage their profiles and follow teams and matches. Managers use the same app to create teams, schedule fixtures, and post results.
 
 ## Setup
 
+Build the [shared package](../shared/README.md#setup) and start the [backend](../backend/README.md#setup). Start in the repository root.
+
 ```sh
-cd ../shared
-bun install
-bun run build
-cd ../frontend
+cd frontend
 bun install
 bun run dev
 ```
 
-Open http://localhost:5173 (override with `PORT` if needed). `bun run build` creates the production bundle; `bun run start` runs the Bun server in production mode. Dev, start, and build scripts rebuild shared first.
-
-## API configuration
-
-All frontend API clients use `src/config/api.ts`. Set `BUN_PUBLIC_API_ORIGIN` to the backend origin; it defaults to `http://localhost:3001`. Use an origin without an `/api` suffix. Surrounding whitespace and trailing slashes are removed.
-
-For example, copy `.env.example` to `.env` in `frontend` and set:
-
-```dotenv
-BUN_PUBLIC_API_ORIGIN=https://api.example.com
-```
-
-Authentication derives `AUTH_API_URL` from that origin. Other features use `apiUrl()` with their shared paths, such as `apiUrl(profilePaths.self)` or, when team requests are integrated, `apiUrl(teamPaths.list)`.
-
-Bun [embeds public configuration during bundling](https://bun.com/docs/bundler/html-static#inline-environment-variables). `scripts/api-origin-plugin.ts` replaces the API origin setting with a string literal when loading the configuration module, including the default when the variable is unset. This works for development with HMR, the production server, and static builds; changing `build.config.define` in the plugin does not apply to the development HTML bundler. Restart `bun run dev` or `bun run start` after changing the value; rebuild `dist/` when using static hosting. Replace any previous `VITE_API_URL` setting with `BUN_PUBLIC_API_ORIGIN`.
-
-## Project structure
-
-```text
-src/
-  app/App.tsx             Route selection and app composition
-  components/layout/      Shared header, footer, and brand
-  components/ui/          Reusable UI elements
-  config/api.ts           Shared backend API origin and URL builder
-  features/auth/
-    components/           Authentication form, fields, and intro
-    api.ts                Registration requests and API error handling
-    client.ts             Login requests, tokens, and session storage
-    types.ts              Frontend authentication types
-    use-auth.ts           Session lifecycle for React
-    use-auth-form.ts      Form validation and submission state
-  features/profile/       Profile editor, API client, validation, and styles
-  features/teams/
-    components/           Team list, details, and creation form
-    api.ts                Authenticated team requests and response validation
-    use-team-query.ts     Team loading, retry, and request cancellation
-    use-team-create.ts    Shared validation and creation submission state
-  features/matches/
-    components/           Match scheduling, editing, results, and match list
-    api.ts                Authenticated match requests and response validation
-    use-matches-query.ts  Upcoming and past match loading
-  pages/                  Home, authentication, profile, team, match, and not-found pages
-  styles/                 Base, layout, and page styles with their media rules
-  index.html              HTML entry point
-  main.tsx                Browser entry point
-  server.ts               Bun development/production server
-scripts/
-  build.ts                Production bundling
-  api-origin-plugin.ts    API origin injection for server and static bundles
-tests/
-  setup.ts                DOM registration and React cleanup, preloaded by bunfig.toml
-  app.test.tsx            Route, navigation, session, and logout regression tests
-  teams/                  Team presentation, validation, and interaction tests
-  *.test.ts               API configuration, authentication, registration, and profile tests
-```
-
-Keep `App.tsx` focused on composing pages and the site layout. Pages assemble feature components; authentication request and session logic belongs in `features/auth`, and shared controls belong in `components`. Put style changes and responsive rules in the corresponding stylesheet. Shared API contracts and validation remain in `../shared`.
-
-Match the existing PascalCase component filenames and named exports. Hook modules use kebab-case filenames. Keep tests under `tests/` so the normal test command discovers them; use `tests/teams/` for team tests. Team styles live in `src/styles/teams.css` and are imported by the team pages.
-
-The [PBI 3.5 cleanup note](docs/pbi-3.5-frontend-refactor.md) records this refactor's scope and acceptance criteria.
+Open `http://localhost:5173`. The Bun server serves the app HTML for every path, so links such as `/matches/create` work on refresh. `PORT` changes the frontend port. The backend's development CORS setting expects port 5173 on localhost.
 
 ## Pages
 
+| Path | What the user can do |
+| --- | --- |
+| `/`, `/register`, `/login` | Visit the landing page, create an account, or sign in with email and password. Registration prompts the user to log in. |
+| `/profile`, `/profile/edit` | View and edit the signed-in player's display name, favorite game, and bio. Cancel restores the last saved profile. [Profile integration](PROFILE_INTEGRATION.md) |
+| `/teams`, `/teams/:id` | Browse teams and read team details after sign-in. |
+| `/teams/create` | Create a team as a manager. Success opens the new team's detail page. |
+| `/matches` | View the past and next 93 days. Managers can edit their teams' fixtures and enter, correct, or clear results. |
+| `/matches/create` | Schedule a match for a team the manager owns. Enter an opponent name and a local date and time. |
+
 The [tournament page specification](docs/tournaments.md) covers planned player and manager interactions for PBI #41.
 
-- `/`: minimal landing page with a link to registration.
-- `/register`: username, email, password, and confirmation form with shared Zod validation and password visibility controls.
-- `/login`: email and password form with shared Zod validation and password visibility controls.
-- `/profile` and `/profile/edit`: account-linked profile viewing and editing through the verified session; see [profile integration](PROFILE_INTEGRATION.md).
-- `/teams`: team list page and link to team creation.
-- `/teams/create`: team creation page.
-- `/teams/:id`: team detail page.
-- `/matches`: signed-in match list for the past and next 93 days. Managers can edit matches for their own teams and enter or update results.
-- `/matches/create`: manager match scheduling form; opponents are entered by name.
-- Other paths display a not-found page.
+Team editing, match cancellation/reactivation, and match deletion are available through the API only. Roster management has no mounted endpoint. Manager controls use the role from the last login or session restore. Reload after a role change to refresh the controls. The server checks current permissions on every write. [Team API](../backend/src/routes/teams/INTEGRATION.md) · [Match API](../backend/src/routes/matches/README.md)
 
-Team navigation and pages are integrated into `src/app/App.tsx`, including trailing-slash handling and browser Back/Forward. The team list and detail components retain supplied-data, loading, error, retry, empty, and missing-team states. The list and detail pages wait for session restoration and require sign-in, then load from [the mounted team HTTP routes](../shared/docs/teams.md#route-conventions-for-18) using the current Bearer token. Requests are cancelled on navigation, failures can be retried, and a detail 404 shows a missing-team state. Creation waits for session restoration and is enabled only for accounts whose validated server response has the manager role. The backend separately checks the current stored role on every write. No browser-local team persistence is used.
+## Project structure
 
-The creation form uses `TeamCreate`, `teamCreateSchema`, and `teamFieldLimits` from the shared package, including the 100/80/500-character limits and trimmed write values. Its hook prevents duplicate submissions, preserves drafts on failure, displays field and status errors, and requires a valid UUID from the creation handler before navigating. The callback receives the shared create payload and returns a team ID; the API client validates the full response with `teamResponseSchema`. `createTeam` and `updateTeam` use the shared write schemas and paths; the creation page uses the role returned by login or `/api/auth/me` to enable manager controls. Reload after an external role change to refresh those controls; server authorization takes effect immediately. See [roles and development data](../shared/docs/roles.md).
+| Location | Responsibility |
+| --- | --- |
+| [main.tsx](src/main.tsx) and [app/App.tsx](src/app/App.tsx) | Mount React, select the page by pathname, handle trailing slashes and browser history, and pass session state to pages. Unmatched paths render the not-found page. |
+| [pages/](src/pages) | Compose the screen from feature components. Signed-in pages wait for session restoration before loading data. |
+| [features/](src/features) | Each feature owns its API client and UI. Team and match query hooks manage loading, retry, and request cancellation. Form components and hooks handle drafts and validation. |
+| [components/](src/components) and [styles/](src/styles) | Shared layout and UI controls, plus base and page styles. Profile styles live with the profile feature. |
 
-Registration calls `POST /api/auth/register`; login calls `/api/auth/login` on the configured backend origin. Both forms use shared Zod validation and display server messages and field errors. Successful registration directs the user to log in; successful login displays the signed-in account with a link home and a logout button in navigation.
+Use PascalCase for component filenames and kebab-case for hook modules. Keep request handling in the feature that owns the endpoint. For example, [the match query hook](src/features/matches/use-matches-query.ts) issues two adjacent requests to fit the API's 93-day window limit. The list displays the returned UTC instants in the viewer's time zone.
 
-The authentication client validates login responses and keeps the Bearer token and its expiry in `sessionStorage` so sessions survive navigation and reloads within a tab. Passwords and user records are never persisted. If browser storage is unavailable, login works in memory until navigation or reload. On startup, `/api/auth/me` verifies saved credentials and loads the user before displaying a signed-in account. Expired or rejected tokens are cleared. Temporary verification failures display a message and preserve saved credentials for a reload retry.
+## Sessions and API requests
 
-`src/features/auth/client.ts` exposes `authClient.authenticatedFetch("/me")` for requests relative to the authentication API, attaching the Bearer token and clearing the session on `401`. Session expiry and logout clear browser credentials; another login is required because the backend has no refresh endpoint. Logout does not revoke already-issued tokens on the server.
+The [auth client](src/features/auth/client.ts) keeps the current user in memory. It saves only Bearer credentials and expiry in `sessionStorage`. On reload, it calls `GET /api/auth/me` to restore the account. A temporary verification failure preserves credentials for retry. If storage is unavailable, the session lasts for the current page.
 
-Start the backend on port 3001 and use `http://localhost:5173` for frontend development to match backend CORS. Deployment configuration and postponed password validation work are tracked in [deferred considerations](../shared/docs/deferred-considerations.md).
+Feature clients attach the token and parse server JSON with shared schemas. A 401 for the active session signs the user out. A late 401 from an older request leaves a newer login intact. Expiry requires a fresh login. [Session limitations](../shared/docs/deferred-considerations.md#authentication-follow-ups)
 
-Run `bun run typecheck` to check frontend source, build tooling, and tests. Run `bun run test` for authentication, registration, profile, application route, team, and match tests. Match requests use the mounted `/api/matches` scheduling and result routes; apply backend migrations before running the pages against the API. `bunfig.toml` preloads the Happy DOM setup before React interaction tests and cleans up rendered components after each test. Run `bun run build` for the production bundle; `bun run build --outdir <directory>` overrides its output directory.
+## API configuration
 
-The Bun server falls back to the app HTML for direct page navigation. When hosting `dist/` on a static host, configure an equivalent fallback to `index.html` so `/register` works on refresh.
+[config/api.ts](src/config/api.ts) builds API URLs. `BUN_PUBLIC_API_ORIGIN` defaults to `http://localhost:3001`. To change it, copy `.env.example` to `.env` in this package and set the backend origin, for example `https://api.example.com`. Feature clients append the `/api/...` path.
+
+The [Bun plugin](scripts/api-origin-plugin.ts) embeds this public value when bundling. Restart the Bun server or rebuild static assets after changing it. A different browser origin also needs a matching CORS change in the API.
+
+## Build and verification
+
+- `bun run start` serves the app with Bun in production mode.
+- `bun run build` writes a static bundle to `dist/`. For static hosting, route page requests to `index.html`. The build script clears its output directory, including a custom directory passed with `--outdir`.
+- `bun run typecheck` checks app code, tooling, and tests. `bun run test` runs the [frontend suite](tests) with Happy DOM and React Testing Library for interaction tests.
