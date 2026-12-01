@@ -36,6 +36,13 @@
       "when": 1795858300388,
       "tag": "0004_user_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796058000000,
+      "tag": "0005_match_schemas",
+      "breakpoints": true
     }
   ]
 }
