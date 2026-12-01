@@ -1,182 +1,9 @@
 {
-  "id": "c94cae77-13ff-4f0b-b223-4a880befd29e",
+  "id": "04880898-60a4-4184-a48e-39c127c52940",
   "prevId": "5fc36825-ab99-4170-b2a4-0d9e54d105cb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.matches": {
-      "name": "matches",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "team_id": {
-          "name": "team_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "opponent": {
-          "name": "opponent",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scheduled_at": {
-          "name": "scheduled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "location": {
-          "name": "location",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "notes": {
-          "name": "notes",
-          "type": "varchar(1000)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(9)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'scheduled'"
-        },
-        "team_score": {
-          "name": "team_score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "opponent_score": {
-          "name": "opponent_score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "matches_scheduled_at_id_idx": {
-          "name": "matches_scheduled_at_id_idx",
-          "columns": [
-            {
-              "expression": "scheduled_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "matches_team_id_scheduled_at_id_idx": {
-          "name": "matches_team_id_scheduled_at_id_idx",
-          "columns": [
-            {
-              "expression": "team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scheduled_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "matches_team_id_teams_id_fk": {
-          "name": "matches_team_id_teams_id_fk",
-          "tableFrom": "matches",
-          "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "matches_opponent_not_blank": {
-          "name": "matches_opponent_not_blank",
-          "value": "length(btrim(\"matches\".\"opponent\")) > 0"
-        },
-        "matches_scheduled_at_finite": {
-          "name": "matches_scheduled_at_finite",
-          "value": "isfinite(\"matches\".\"scheduled_at\")"
-        },
-        "matches_status_valid": {
-          "name": "matches_status_valid",
-          "value": "\"matches\".\"status\" IN ('scheduled', 'completed', 'cancelled')"
-        },
-        "matches_team_score_nonnegative": {
-          "name": "matches_team_score_nonnegative",
-          "value": "\"matches\".\"team_score\" >= 0"
-        },
-        "matches_opponent_score_nonnegative": {
-          "name": "matches_opponent_score_nonnegative",
-          "value": "\"matches\".\"opponent_score\" >= 0"
-        },
-        "matches_result_state": {
-          "name": "matches_result_state",
-          "value": "(\n    \"matches\".\"status\" = 'completed' AND \"matches\".\"team_score\" IS NOT NULL AND \"matches\".\"opponent_score\" IS NOT NULL\n  ) OR (\n    \"matches\".\"status\" IN ('scheduled', 'cancelled') AND \"matches\".\"team_score\" IS NULL AND \"matches\".\"opponent_score\" IS NULL\n  )"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.player_profiles": {
       "name": "player_profiles",
       "schema": "",
@@ -473,6 +300,14 @@
           "primaryKey": false,
           "notNull": true
         },
+        "role": {
+          "name": "role",
+          "type": "user_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'player'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -528,7 +363,17 @@
       "isRLSEnabled": false
     }
   },
-  "enums": {},
+  "enums": {
+    "public.user_role": {
+      "name": "user_role",
+      "schema": "public",
+      "values": [
+        "player",
+        "manager",
+        "admin"
+      ]
+    }
+  },
   "schemas": {},
   "sequences": {},
   "roles": {},

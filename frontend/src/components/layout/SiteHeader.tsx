@@ -6,6 +6,8 @@ type SiteHeaderProps = { pathname: string; session: Session | null; onLogout: ()
 
 export function SiteHeader({ pathname, session, onLogout }: SiteHeaderProps) {
   const isProfilePage = pathname === "/profile" || pathname === "/profile/edit";
+  const isTeamsPage = pathname === "/teams" || pathname.startsWith("/teams/");
+  const isMatchesPage = pathname === "/matches" || pathname === "/matches/create";
 
   return (
     <header className="site-header">
@@ -14,6 +16,14 @@ export function SiteHeader({ pathname, session, onLogout }: SiteHeaderProps) {
         <a className={pathname === "/" ? "nav-link active" : "nav-link"} href="/" aria-current={pathname === "/" ? "page" : undefined}>
           Home
         </a>
+        <a className={isTeamsPage ? "nav-link active" : "nav-link"} href="/teams" aria-current={isTeamsPage ? "page" : undefined}>
+          Teams
+        </a>
+        {session?.user.role === "manager" && (
+          <a className={isMatchesPage ? "nav-link active" : "nav-link"} href="/matches" aria-current={isMatchesPage ? "page" : undefined}>
+            Matches
+          </a>
+        )}
         <a className={isProfilePage ? "nav-link active" : "nav-link"} href="/profile" aria-current={isProfilePage ? "page" : undefined}>
           Player profile
         </a>

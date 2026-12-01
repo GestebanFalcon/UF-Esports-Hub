@@ -23,6 +23,7 @@ const { loginIpRateLimit, loginRateLimit, registrationRateLimit } = await import
 
 const password = ' correct horse battery staple ';
 const user = {
+  role: 'player' as const,
   id: 'b48653da-1234-4567-89ab-123456789abc',
   username: 'Gator',
   email: 'player@ufl.edu',
@@ -111,6 +112,7 @@ function assertPublicUser(body: { user: Record<string, unknown> }) {
     id: user.id,
     username: user.username,
     email: user.email,
+    role: user.role,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   });
@@ -133,6 +135,7 @@ test('email login issues a signed, expiring bearer token and /me returns the pub
   assert.equal(claims.aud, authConfig.audience);
   assert.equal(claims.exp! - claims.iat!, 900);
   assert.ok(claims.jti);
+  assert.equal(claims.role, undefined);
   assert.equal(claims.password, undefined);
   assert.equal(claims.hashedPassword, undefined);
   assert.equal(await verifyAccessToken(body.accessToken), user.id);
@@ -167,7 +170,7 @@ test('registration still hashes passwords and the new account can log in', async
   const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: ' Gator ', email: 'PLAYER@ufl.edu', password }),
+    body: JSON.stringify({ username: ' Gator ', email: 'PLAYER@ufl.edu', password, role: 'admin' }),
   });
   assert.equal(response.status, 201);
   assertPublicUser(await response.json());
@@ -185,7 +188,7 @@ test('registration returns a failure if the account/profile transaction fails', 
   mock.method(db, 'transaction', async () => { throw new Error('profile write failed'); });
   const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'Gator', email: user.email, password }),
+    body: JSON.stringify({ username: 'Gator', email: user.email, password, role: 'admin' }),
   });
   assert.equal(response.status, 500);
   assert.deepEqual(await response.json(), { message: 'Unable to create account right now.' });

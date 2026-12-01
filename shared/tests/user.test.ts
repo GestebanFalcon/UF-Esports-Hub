@@ -4,10 +4,13 @@ import {
   toUser,
   userRecordSchema,
   userSchema,
+  userRoleSchema,
+  userRoles,
   type UserRecord,
 } from "../src/index";
 
 const record: UserRecord = {
+  role: "player",
   id: "b48653da-1234-4567-89ab-123456789abc",
   username: "GatorPlayer",
   email: "player@ufl.edu",
@@ -17,6 +20,16 @@ const record: UserRecord = {
 };
 
 describe("user contracts", () => {
+  test("validates stored and public roles without inventing a role on reads", () => {
+    for (const role of userRoles) {
+      expect(userRoleSchema.parse(role)).toBe(role);
+      expect(toUser({ ...record, role }).role).toBe(role);
+    }
+    for (const role of [undefined, null, "owner", "Manager", ""]) {
+      expect(userSchema.safeParse({ ...toUser(record), role }).success).toBe(false);
+      expect(userRecordSchema.safeParse({ ...record, role }).success).toBe(false);
+    }
+  });
   test("validates registration and reports password confirmation errors", () => {
     const input = {
       username: "GatorPlayer",

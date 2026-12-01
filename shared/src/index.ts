@@ -1,5 +1,6 @@
-export { userSchema, userRecordSchema, toUser } from "./user.js";
-export type { User, UserRecord } from "./user.js";
+export { userSchema, userRecordSchema, userRoleSchema, userRoles, toUser } from "./user.js";
+export type { User, UserRecord, UserRole } from "./user.js";
+
 export {
   profileSchema,
   profileUpdateSchema,
@@ -10,7 +11,14 @@ export {
   profileErrorSchema,
   toProfile,
 } from "./profile.js";
-export type { Profile, ProfileUpdate, ProfileRecord, ProfileResponse } from "./profile.js";
+
+export type {
+  Profile,
+  ProfileUpdate,
+  ProfileRecord,
+  ProfileResponse,
+} from "./profile.js";
+
 export {
   teamSchema,
   teamCreateSchema,
@@ -28,6 +36,7 @@ export {
   toTeam,
   toTeamRosterMember,
 } from "./team.js";
+
 export type {
   Team,
   TeamCreate,
@@ -41,6 +50,7 @@ export type {
   TeamParams,
   TeamError,
 } from "./team.js";
+
 export {
   matchSchema,
   matchCreateSchema,
@@ -59,6 +69,7 @@ export {
   matchErrorSchema,
   toMatch,
 } from "./match.js";
+
 export type {
   Match,
   MatchCreate,
@@ -73,6 +84,7 @@ export type {
   MatchParams,
   MatchError,
 } from "./match.js";
+
 export {
   registerSchema,
   registerRequestSchema,
@@ -82,6 +94,7 @@ export {
   loginResponseSchema,
   authErrorSchema,
 } from "./auth.js";
+
 export type {
   RegisterInput,
   RegisterRequest,

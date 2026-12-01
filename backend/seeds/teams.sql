@@ -1,5 +1,6 @@
 -- Development fixtures only. Apply migrations first. Re-running preserves edits.
 -- These accounts have disabled password hashes and receive no global role grants.
+-- Role defaults apply only to new rows; conflicts preserve passwords and assigned roles.
 BEGIN;
 
 INSERT INTO users (id, username, email, hashed_password) VALUES

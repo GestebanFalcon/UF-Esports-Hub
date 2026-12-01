@@ -18,11 +18,11 @@ const response = toUser(databaseRow);
 const user: User = userSchema.parse(await responseFromApi.json());
 ```
 
-`User` / `userSchema` contain `id`, `username`, `email`, `createdAt`, and `updatedAt`. Timestamps are ISO UTC strings. Parsing strips unknown fields, including `hashedPassword`.
+`User` / `userSchema` contain `id`, `username`, `email`, `role`, `createdAt`, and `updatedAt`. Timestamps are ISO UTC strings. Parsing strips unknown fields, including `hashedPassword`.
 
 `UserRecord` / `userRecordSchema` match the database row: timestamps are `Date` objects and `hashedPassword` is required. Use these internally; call `toUser` before sending a row to the frontend. Hashing stays in the backend authentication layer. These schemas validate data without changing username or email casing.
 
-`NewUser` remains inferred from Drizzle in the backend because database defaults make insert fields optional. No database migration is required by this package.
+`NewUser` remains inferred from Drizzle in the backend because database defaults make insert fields optional. Migration `0004_user_roles` adds the stored role with a player default; see [role and seed conventions](docs/roles.md). `userRoleSchema`, `UserRole`, and `userRoles` expose the shared role contract.
 
 Run `bun run test` for validation and serialization tests. Schema APIs follow the [Zod documentation](https://zod.dev/api).
 
@@ -30,13 +30,13 @@ Run `bun run test` for validation and serialization tests. Schema APIs follow th
 
 `Team` / `teamSchema` contain public team fields: `id`, `name`, `game`, `description`, and `managerId`. `TeamRecord` adds internal `Date` timestamps; `toTeam` selects only the public fields. Read schemas preserve stored text. `teamCreateSchema` and `teamUpdateSchema` trim input, reject unknown and protected fields, and accept only name, game, and description. Updates require at least one defined field.
 
-Contracts live in `src/team.ts`, following the user and profile modules. `teamResponseSchema` uses the same public shape as `teamSchema`. Roster responses contain only player IDs and display names. See [team data and route conventions](docs/teams.md) for relationships, field limits, ownership/membership rules, `/api/teams` paths, migration, and seed examples. HTTP routes are implemented separately in #18.
+Contracts live in `src/team.ts`, following the user and profile modules. `teamResponseSchema` uses the same public shape as `teamSchema`. Roster responses contain only player IDs and display names. See [team data and route conventions](docs/teams.md) for relationships, field limits, ownership/membership rules, `/api/teams` paths, migration, and seed examples. List, detail, create, and update routes are mounted in the backend; creation and updates require a current stored manager role, and updates also require ownership.
 
 ## Match contracts
 
 `Match` / `matchSchema` describe a scheduled, completed, or cancelled fixture for one team against a named opponent. `scheduledAt` is a public ISO UTC string; `result` is null until completion, then contains both nonnegative integer scores. `MatchRecord` uses internal `Date` timestamps and flat nullable score columns; `toMatch` selects public fields and serializes the scheduling instant.
 
-`matchCreateSchema` and `matchUpdateSchema` accept scheduling fields; `matchResultUpdateSchema` replaces both scores independently. Strict writes reject protected fields. `matchPaths`, UUID parameters, calendar queries, list responses, limits, and errors are exported from `src/match.ts`. See [match data and route conventions](docs/matches.md) for the single-table decision, lifecycle, permissions, deletion rules, and proposed endpoints for #34–#36. Match routes and pages are separate work.
+`matchCreateSchema` and `matchUpdateSchema` accept scheduling fields; `matchResultUpdateSchema` replaces both scores independently. Strict writes reject protected fields. `matchPaths`, UUID parameters, calendar queries, list responses, limits, and errors are exported from `src/match.ts`. See [match data and route conventions](docs/matches.md) for the single-table decision, lifecycle, permissions, deletion rules, and mounted endpoints for #34–#36. The frontend match pages use these authenticated scheduling and result routes.
 
 ## Player profile contracts
 

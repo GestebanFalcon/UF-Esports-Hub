@@ -11,6 +11,8 @@
     "test": "bun run --cwd ../shared build && node --import tsx --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "bun run --cwd ../shared build && tsx src/scripts/seed-teams.ts",
+    "users:set-role": "bun run --cwd ../shared build && tsx src/scripts/set-user-role.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

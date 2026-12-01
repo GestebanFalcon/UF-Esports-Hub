@@ -1,6 +1,6 @@
 # Team data and API conventions (PBI 7 / #15)
 
-This is the persistence and contract baseline for [#18 team routes](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/18), PBI 8 creation, and PBI 9 viewing. Contracts live in `shared/src/team.ts` and are exported from `@uf-esports-hub/shared`. Team endpoints are implemented separately in #18.
+This is the persistence and contract baseline for [#18 team routes](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/18), PBI 8 creation, and PBI 9 viewing. Contracts live in `shared/src/team.ts` and are exported from `@uf-esports-hub/shared`. List, detail, create, and update endpoints are mounted in the backend. Writes require the current stored manager role; see [roles and development data](roles.md).
 
 ## Persistence and rules
 
@@ -47,7 +47,7 @@ Roster reads join `team_memberships.player_id` to `player_profiles.user_id` and 
 
 ## Route conventions for #18
 
-Preserve the existing PBI 10 branch's export names and response shapes. Mount its future router at `/api/teams` after verified authentication and role integration. IDs are UUIDs, validated using `teamParamsSchema`; path builders escape supplied IDs but do not replace validation.
+Preserve the existing PBI 10 branch's export names and response shapes. The router is mounted at `/api/teams` with verified authentication and account-existence checks. The identity lookup reads the current role from `users` on every request, so authenticated reads are available and only managers can write. IDs are UUIDs, validated using `teamParamsSchema`; path builders escape supplied IDs but do not replace validation.
 
 | Method | Path / shared builder | Success | Access |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Preserve the existing PBI 10 branch's export names and response shapes. Mount it
 
 The initial #18 scope is list/detail/create/update. The roster read has a defined contract for a subsequent integration; it is not an implemented route. No roster mutations, self-join, DELETE, owner transfer, admin override, filters, or pagination are part of these contracts. Empty collections return `{ teams: [] }` or `{ members: [] }`; a nonexistent team's roster returns 404. Do not silently add a roster to team list/detail responses.
 
-For writes, load the current role from trusted server data, never body fields or client-supplied headers. Obtain `managerId` from the verified JWT subject and confirm the account still exists. Apply ownership atomically with `UPDATE teams ... WHERE id = :teamId AND manager_id = :verifiedUserId`. Return the same 404 for nonexistent and non-owned teams. A global manager role alone does not permit modifying someone else's team, and an ownership FK alone does not authorize a user with a different current role. Admin writes remain denied in this MVP, matching the PBI 10 branch. Role integration is a separate dependency; this migration does not add or grant global roles.
+For writes, load the current role from trusted server data, never body fields or client-supplied headers. Obtain `managerId` from the verified JWT subject and confirm the account still exists. Apply ownership atomically with `UPDATE teams ... WHERE id = :teamId AND manager_id = :verifiedUserId`. Return the same 404 for nonexistent and non-owned teams. A global manager role alone does not permit modifying someone else's team, and an ownership FK alone does not authorize a user with a different current role. Admin writes remain denied in this MVP, matching the PBI 10 branch. Migration `0004_user_roles` stores global roles with a player default; manager grants are explicit and separate from ownership.
 
 All errors use `TeamError`: 400 invalid UUID/body (optional `fieldErrors`), 401 missing/invalid session or deleted actor, 403 forbidden role, 404 missing/not-owned resource, 409 conflicting data, 500 unexpected storage failure. Map unique violations on `teams_game_name_unique` to a generic 409, including PATCH conflicts. Never return raw database errors, queries, or constraint details to clients. Resource-level validation and role checks belong in the route/store layer; Zod and foreign keys do not authenticate callers.
 
@@ -77,4 +77,4 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f seeds/teams.sql
 
 The development-only SQL seed creates two disabled-login accounts with profiles, two teams with the same name in different games, and the same player on both rosters. Re-running it preserves existing rows/edits using fixed UUIDs and conflict handling. It grants no global manager role and cannot enable API writes. Use registered accounts and the role feature's development grant workflow when testing authenticated writes; do not copy disabled seed hashes to real accounts.
 
-Run `bun run test` in `shared` and `backend`; run typechecks/builds in all three packages. Backend tests use test-only [PGlite](https://pglite.dev/docs/about), a disposable in-memory PostgreSQL build, and the Drizzle migrator. They apply the complete migration chain twice, exercise repeatable fixtures, upgrade an existing account/profile database, verify foreign keys, case/space-insensitive name conflicts, field constraints, composite membership uniqueness, Drizzle timestamps, and restrict/cascade deletion. They do not use `DATABASE_URL`, connect to the configured development database, or test the future HTTP routes. Shared tests cover protected fields, limits, validation, safe serialization, paths, and roster privacy.
+Run `bun run test` in `shared` and `backend`; run typechecks/builds in all three packages. Backend tests use test-only [PGlite](https://pglite.dev/docs/about), a disposable in-memory PostgreSQL build, and the Drizzle migrator. They apply the complete migration chain twice, exercise repeatable fixtures, upgrade an existing account/profile database, verify foreign keys, case/space-insensitive name conflicts, field constraints, composite membership uniqueness, Drizzle timestamps, and restrict/cascade deletion. They do not use the configured development database. Team API tests additionally exercise the mounted routes, signed JWTs, and real persistence on disposable PGlite; stored database roles test manager authorization and immediate role changes. Shared tests cover protected fields, limits, validation, safe serialization, paths, and roster privacy.

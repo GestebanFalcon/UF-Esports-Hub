@@ -28,7 +28,7 @@ bun run db:migrate
 
 After changing `src/db/schema.ts`, run `bun run db:generate`, review the generated SQL, then run `bun run db:migrate`. Generation does not require a running database. Migration commands follow the [Drizzle migration workflow](https://orm.drizzle.team/docs/drizzle-kit-migrate).
 
-`users` contains UUID `id`, required `username`, `email`, and `hashedPassword`, plus `role` and timestamps. Username and email have case-insensitive unique indexes. Hash passwords in the authentication layer before inserting; the schema does not perform hashing. `updatedAt` is automatically refreshed by Drizzle updates; raw SQL writers must update it explicitly.
+`users` contains UUID `id`, required `username`, `email`, and `hashedPassword`, plus a required role (player by default) and timestamps. Username and email have case-insensitive unique indexes. Hash passwords in the authentication layer before inserting; the schema does not perform hashing. `updatedAt` is automatically refreshed by Drizzle updates; raw SQL writers must update it explicitly.
 
 `player_profiles` stores at most one profile per user. Its `user_id` is both the primary key and a cascading foreign key to `users.id`, so profile ownership cannot be reassigned. `display_name` is required (1–40 characters); `favorite_game` (0–60) and `bio` (0–500) are nullable. All three are public profile fields. Email, role, password hashes, and account timestamps remain in `users` and are excluded from public profile serialization. Profile update contracts accept only display name, favorite game, and bio; unknown and account fields are rejected. Credentials stay in the separate authentication contract.
 
@@ -38,13 +38,19 @@ Apply all migrations before starting the updated app. `0001_open_leader` creates
 
 `teams` stores UUID identity, name, game, description, owner UUID (`manager_id`), and timestamps. `team_memberships` links teams to users with a composite primary key that prevents duplicate roster entries. Migration `0003_team_schemas` adds these tables. The development fixture is `seeds/teams.sql` and is optional after migration.
 
-See [team data and API conventions](../shared/docs/teams.md) for field limits, uniqueness/deletion rules, shared contracts, fixture usage, and proposed `/api/teams` routes. Ownership remains independent of global roles; team endpoints and role enforcement are separate integration work in #18. Backend tests run the migrations and relational checks on disposable in-memory PostgreSQL through the test-only PGlite dependency.
+See [team data and API conventions](../shared/docs/teams.md) for field limits, uniqueness/deletion rules, shared contracts, fixture usage, and `/api/teams` routes. The list, detail, create, and update endpoints are mounted with JWT verification and PostgreSQL persistence. The identity lookup reads the current stored role on each request. Existing accounts can read teams; only managers can create teams or update their own teams. Admins have no team-write override. See [team route integration](src/routes/teams/INTEGRATION.md). Ownership remains independent of global roles. Backend tests run the migrations and relational checks on disposable in-memory PostgreSQL through the test-only PGlite dependency.
+
+## Roles and development data
+
+Migration `0004_user_roles` gives existing and new accounts the player role without replacing saved data. After applying migrations, use `bun run db:seed` for optional team fixtures. Register a real development account and explicitly grant manager access with `bun run users:set-role --user-id <UUID> --role manager`. Reload the frontend after a role change. Both development commands are disabled when `NODE_ENV=production`.
+
+See [role and seed conventions](../shared/docs/roles.md) for upgrade preservation, explicit grants, seeded disabled accounts, and production considerations.
 
 ## Matches (PBI 11)
 
-`matches` links one team to a named opponent and stores scheduling fields, status, and a nullable score pair. Completed matches require both scores; scheduled and cancelled matches forbid scores. Migration `0004_match_schemas` adds the table, calendar indexes, and database checks. A referenced team cannot be deleted until its matches are explicitly removed. Ownership follows the team's current manager.
+`matches` links one team to a named opponent and stores scheduling fields, status, and a nullable score pair. Completed matches require both scores; scheduled and cancelled matches forbid scores. Migration `0005_match_schemas` adds the table, calendar indexes, and database checks after `0004_user_roles`. A referenced team cannot be deleted until its matches are explicitly removed. Ownership follows the team's current manager.
 
-See [match data and API conventions](../shared/docs/matches.md) for the single-table decision, shared contracts, lifecycle, calendar windows, permissions, and proposed routes. HTTP scheduling and result endpoints are separate work in #35 and #36; they are not mounted yet. Migration tests use disposable PGlite databases and do not touch the configured development database.
+See [match data and API conventions](../shared/docs/matches.md) for the single-table decision, shared contracts, lifecycle, calendar windows, permissions, and routes. Authenticated calendar/detail reads, match creation/editing/deletion, and result replacement/clearing are mounted at `/api/matches`; see [match route integration](src/routes/matches/README.md). Writes require the current stored manager role and ownership of the match's team. Migration and HTTP persistence tests use disposable PGlite databases and do not touch the configured development database.
 
 ## Checks and production
 

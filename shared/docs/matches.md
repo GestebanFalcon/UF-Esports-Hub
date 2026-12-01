@@ -1,6 +1,6 @@
 # Match data and API conventions (PBI 11 / #33)
 
-This is the contract and persistence baseline for [#34 scheduling pages](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/34), [#35 scheduling routes](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/35), and [#36 result routes](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/36). Contracts live in `shared/src/match.ts` and are exported through `@uf-esports-hub/shared`. The routes below are proposed integration requirements; this change does not mount match endpoints or add pages.
+This is the contract and persistence baseline for [#34 scheduling pages](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/34), [#35 scheduling routes](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/35), and [#36 result routes](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/36). Contracts live in `shared/src/match.ts` and are exported through `@uf-esports-hub/shared`. The backend mounts all routes below, and the frontend provides match scheduling, listing, editing, and results. See [backend integration](../../backend/src/routes/matches/README.md).
 
 ## Matches and results
 
@@ -70,7 +70,7 @@ Scope every mutation to the verified actor's current team ownership **and** allo
 
 ## Route conventions for #35 and #36
 
-Mount the future router at `/api/matches`. All reads require a verified session and an existing account. Writes follow the [team role policy](teams.md#route-conventions-for-18): the current global role must be `manager`, and the actor must own the referenced team. Load role and ownership from trusted server data; JWT subject identifies the actor. Global admin/player roles do not grant match writes in this MVP. Role enforcement remains an integration dependency; this migration does not introduce or grant roles.
+The router is mounted at `/api/matches`. All reads require a verified session and an existing account. Writes follow the [team role policy](teams.md#route-conventions-for-18): the current global role must be `manager`, and the actor must own the referenced team. Load role and ownership from trusted server data; JWT subject identifies the actor. Global admin/player roles do not grant match writes in this MVP. Each request reloads the stored role introduced by `0004_user_roles`; the match migration does not grant roles.
 
 | Method | Path / shared builder | Success | Work item |
 | --- | --- | --- | --- |
@@ -88,6 +88,6 @@ Validate parameters, bodies, and list queries with shared schemas. All errors us
 
 ## Migration and verification
 
-`backend/drizzle/0004_match_schemas.sql` adds an empty match table after the team migration, with a generated snapshot and journal entry. It does not rewrite users, profiles, teams, memberships, or existing migrations. Apply it using the backend's usual `bun run db:migrate` workflow before implementing routes.
+`backend/drizzle/0005_match_schemas.sql` adds an empty match table after `0004_user_roles`, with a generated snapshot and journal entry. It does not rewrite users, profiles, teams, memberships, or previously applied migrations. The original branch's unapplied `0004_match_schemas` has been replaced by this migration so both features have distinct entries. Apply pending migrations using the backend's usual `bun run db:migrate` workflow before starting the routes. If an environment already applied the old branch's match migration, reconcile its migration history and schema before using this chain.
 
-Shared tests cover field boundaries, protected fields, UTC times, calendar windows, score replacement, lifecycle combinations, preservation of saved text, and exact public serialization. Backend tests apply the full migration chain twice on disposable in-memory PostgreSQL (PGlite), upgrade an existing team database, and exercise defaults, foreign keys, score/state constraints, range filtering, Drizzle timestamps, and restricted deletion. They do not connect to the configured development database. Run tests, typechecks, and builds in shared and both apps after refreshing local shared package copies. HTTP authorization, race handling, and UI checks belong to #34–#36; these contracts do not claim that those routes are implemented.
+Shared tests cover field boundaries, protected fields, UTC times, calendar windows, score replacement, lifecycle combinations, preservation of saved text, and exact public serialization. Backend tests apply the full migration chain twice on disposable in-memory PostgreSQL (PGlite), upgrade a populated role-enabled database, and exercise defaults, foreign keys, score/state constraints, range filtering, Drizzle timestamps, and restricted deletion. HTTP tests cover real JWT verification, current roles, ownership transfers, scheduling/results, lifecycle conflicts, concurrent cancellation/scoring, response privacy, and application mounting. They do not connect to the configured development database. Run tests, typechecks, and builds in shared and both apps after refreshing local shared package copies.

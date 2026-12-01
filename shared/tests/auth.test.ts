@@ -31,6 +31,7 @@ test("registration API strips confirmation and client-supplied internal fields",
     ...form,
     hashedPassword: "client-hash",
     id: "client-id",
+    role: "admin",
   });
   expect(request).toEqual({
     username: form.username,
@@ -51,6 +52,7 @@ test("auth responses validate the public user and remove hashes", () => {
     tokenType: "Bearer",
     expiresIn: 900,
     user: {
+      role: "player",
       id: "b48653da-1234-4567-89ab-123456789abc",
       username: "Gator",
       email: "player@ufl.edu",
@@ -76,6 +78,7 @@ test("auth responses validate the public user and remove hashes", () => {
 test("login response preserves token fields and requires valid token metadata", () => {
   const response = {
     user: {
+      role: "player",
       id: "b48653da-1234-4567-89ab-123456789abc",
       username: "Gator",
       email: "player@ufl.edu",

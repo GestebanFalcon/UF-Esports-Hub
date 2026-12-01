@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
@@ -179,15 +182,24 @@ test('match migrations and constraints on disposable PostgreSQL (PGlite)', async
   });
 });
 
-test('match migration upgrades an existing team database without rewriting its data', async (t) => {
+test('match migration upgrades a populated role-enabled database without rewriting its data', async (t) => {
   const pg = new PGlite();
-  t.after(() => pg.close());
-  for (const file of [
-    '0000_initial_users', '0001_open_leader', '0002_backfill_player_profiles', '0003_team_schemas',
-  ]) {
-    await pg.exec(readFileSync(new URL(`../drizzle/${file}.sql`, import.meta.url), 'utf8'));
+  const db = drizzle(pg);
+  const previousFolder = await mkdtemp(path.join(tmpdir(), 'uf-esports-before-matches-'));
+  t.after(async () => {
+    await pg.close();
+    await rm(previousFolder, { recursive: true, force: true });
+  });
+  const journal = JSON.parse(readFileSync(path.join(migrationsFolder, 'meta/_journal.json'), 'utf8'));
+  const previousEntries = journal.entries.filter((entry: { idx: number }) => entry.idx < 5);
+  await mkdir(path.join(previousFolder, 'meta'));
+  await writeFile(path.join(previousFolder, 'meta/_journal.json'), JSON.stringify({ ...journal, entries: previousEntries }));
+  for (const entry of previousEntries) {
+    await writeFile(path.join(previousFolder, `${entry.tag}.sql`), readFileSync(path.join(migrationsFolder, `${entry.tag}.sql`)));
   }
+  await migrate(db, { migrationsFolder: previousFolder });
   await pg.exec(teamSeed);
+  await pg.query("UPDATE users SET role = 'manager' WHERE id = $1", ['70000000-0000-4000-8000-000000000001']);
   await pg.query('UPDATE teams SET description = $1 WHERE id = $2', ['Saved description', teamId]);
   const existingTables = ['users', 'player_profiles', 'teams', 'team_memberships'];
   const before = [];
@@ -195,7 +207,10 @@ test('match migration upgrades an existing team database without rewriting its d
     before.push((await pg.query(`SELECT * FROM ${table} ORDER BY 1, 2`)).rows);
   }
 
-  await pg.exec(readFileSync(new URL('../drizzle/0004_match_schemas.sql', import.meta.url), 'utf8'));
+  assert.equal((await pg.query('SELECT * FROM drizzle.__drizzle_migrations')).rows.length, 5);
+  await migrate(db, { migrationsFolder });
+  await migrate(db, { migrationsFolder });
+  assert.equal((await pg.query('SELECT * FROM drizzle.__drizzle_migrations')).rows.length, 6);
 
   for (const [index, table] of existingTables.entries()) {
     assert.deepEqual((await pg.query(`SELECT * FROM ${table} ORDER BY 1, 2`)).rows, before[index]);

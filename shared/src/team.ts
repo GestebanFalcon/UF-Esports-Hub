@@ -3,8 +3,8 @@ import { profileSchema, type ProfileRecord } from "./profile.js";
 
 export const teamPaths = {
   list: "/api/teams",
-  detail: (id: string) => `/api/teams/${encodeURIComponent(id)}`,
-  roster: (id: string) => `/api/teams/${encodeURIComponent(id)}/roster`,
+  detail: (id: string) => `/api/teams/${encodeURIComponent(id)}` as const,
+  roster: (id: string) => `/api/teams/${encodeURIComponent(id)}/roster` as const,
 } as const;
 
 export const teamFieldLimits = {
