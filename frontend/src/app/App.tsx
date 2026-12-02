@@ -11,6 +11,7 @@ import { PlayerProfilePage } from "../pages/PlayerProfilePage";
 
 import { TeamCreatePage } from "../pages/TeamCreatePage";
 import { TeamDetailsPage } from "../pages/TeamDetailsPage";
+import { TournamentsPage } from "../pages/TournamentsPage";
 import { TeamsPage } from "../pages/TeamsPage";
 
 import { MatchSchedulePage } from "../pages/MatchSchedulePage";
@@ -49,6 +50,8 @@ export function App() {
 
     setPathname(next);
   }
+
+  const tournamentRoute = /^\/tournaments(?:\/([^/]+)(\/edit)?)?$/.exec(pathname);
 
   let page = <NotFoundPage />;
 
@@ -95,6 +98,20 @@ export function App() {
         ready={ready}
       />
     );
+  } else if (tournamentRoute && !(tournamentRoute[1] === "create" && tournamentRoute[2])) {
+    const [, id, edit] = tournamentRoute;
+    page = <TournamentsPage
+      key={`${session?.user.id}:${pathname}`}
+      id={id}
+      mode={!id ? "list" : id === "create" ? "create" : edit ? "edit" : "detail"}
+      session={session}
+      ready={ready}
+      onSaved={(savedId) => {
+        const path = `/tournaments/${savedId}`;
+        window.history.pushState({}, "", path);
+        setPathname(path);
+      }}
+    />;
   } else if (pathname === "/matches") {
     page = (
       <MatchesPage

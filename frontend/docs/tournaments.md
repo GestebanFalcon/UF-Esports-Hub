@@ -1,6 +1,6 @@
 # Tournament pages
 
-PBI #41 owns the signed-in browsing and management pages. These are the expected interactions for implementation.
+These pages use the [shared HTTP contract](../../shared/docs/tournaments.md#planned-http-contract). Running the full workflow requires the routes from [#42](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/42).
 
 | Page | What the user can do |
 | --- | --- |
@@ -13,3 +13,7 @@ Wait for session restoration before fetching or showing manager controls. Use th
 If a manager loses permission while editing, show the server's response and preserve the unsaved form while the session is active. After a successful edit, a player opening the detail sees the updated listing.
 
 Convert local date/time input to UTC before submission and render saved dates in the viewer’s local time zone. Show edit controls when the signed-in manager matches the detail’s `organizerId`. The [publish and reschedule example](../../shared/docs/tournaments.md#worked-example) supplies the expected responses for the page tests.
+
+## Frontend verification
+
+The [page tests](../tests/tournaments/pages.test.tsx) render the application with session restoration and contract-shaped HTTP responses. They exercise publication, organizer edits, direct links, read-only access, date boundaries, validation, and save failures. The browser walkthrough against the mounted API is deferred until integration.

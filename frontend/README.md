@@ -24,8 +24,10 @@ Open `http://localhost:5173`. The Bun server serves the app HTML for every path,
 | `/teams/create` | Create a team as a manager. Success opens the new team's detail page. |
 | `/matches` | View the past and next 93 days. Managers can edit their teams' fixtures and enter, correct, or clear results. |
 | `/matches/create` | Schedule a match for a team the manager owns. Enter an opponent name and a local date and time. |
+| `/tournaments`, `/tournaments/:id` | Browse current competitions and completed history, then open a listing for dates and venue details. |
+| `/tournaments/create`, `/tournaments/:id/edit` | Publish as a manager or edit a listing as its organizing manager. |
 
-The [tournament page specification](docs/tournaments.md) covers planned player and manager interactions for PBI #41.
+The [tournament page guide](docs/tournaments.md) covers viewing and editing listings and the API dependency for these pages.
 
 Team editing, match cancellation/reactivation, and match deletion are available through the API only. Roster management has no mounted endpoint. Manager controls use the role from the last login or session restore. Reload after a role change to refresh the controls. The server checks current permissions on every write. [Team API](../backend/src/routes/teams/INTEGRATION.md) · [Match API](../backend/src/routes/matches/README.md)
 

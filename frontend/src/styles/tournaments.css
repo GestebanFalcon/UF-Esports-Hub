@@ -1,0 +1,7 @@
+.tournament-group { margin-top: 32px; }
+.tournament-list { list-style: none; padding: 0; display: grid; gap: 12px; }
+.tournament-list h3, .tournament-detail h1 { margin: 12px 0 4px; }
+.tournament-list h3 a { text-decoration: underline; text-underline-offset: 4px; }
+.tournament-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: #8fb8ff; font-size: 14px; }
+.tournament-detail { max-width: 768px; }
+.tournament-detail h2 { margin: 24px 0 4px; }
