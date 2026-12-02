@@ -26,7 +26,7 @@ function QueryResult<T>({ load, children, detail = false }: {
     return <h2 className="team-panel">Tournament not found</h2>;
   }
   if (error) return <div role="alert" className="team-panel">
-    <p>{error.message}</p><button className="team-button" onClick={retry}>Try again</button>
+    <p>{error.message}</p><button type="button" className="team-button" onClick={retry}>Try again</button>
   </div>;
   return data !== null && children(data);
 }

@@ -120,7 +120,7 @@ export function TournamentForm({ event, onSaved }: { event?: Tournament; onSaved
     <form className="team-form" noValidate onSubmit={submit}>
       {(Object.keys(labels) as Field[]).map(field)}
       {message && <p className="team-error" role="alert">{message}</p>}
-      <button className="team-button" disabled={saving || forbidden}>
+      <button type="submit" className="team-button" disabled={saving || forbidden}>
         {saving ? "Saving…" : event ? "Save changes" : "Publish tournament"}
       </button>
     </form>
