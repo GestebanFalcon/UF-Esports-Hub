@@ -1,6 +1,6 @@
 # UF Esports Hub backend
 
-The Express API handles authentication, player profiles, teams, and matches. Bun manages packages and scripts. Node.js runs the compiled server. Drizzle maps TypeScript records to PostgreSQL.
+The Express API handles authentication, player profiles, teams, matches, and tournaments. Bun manages packages and scripts. Node.js runs the compiled server. Drizzle maps TypeScript records to PostgreSQL.
 
 ## Setup
 
@@ -36,10 +36,10 @@ bun run dev
 | --- | --- |
 | [auth/](src/auth) and [middleware/](src/middleware) | Sign and verify tokens, check the manager role, limit auth requests, and translate parser errors into JSON. |
 | [routes/auth/](src/routes/auth) | Account handlers query Drizzle directly. Registration creates the user and initial profile in one transaction. |
-| [routes/profile/](src/routes/profile), [routes/teams/](src/routes/teams), [routes/matches/](src/routes/matches) | Router factories accept a store. Routers validate HTTP input and map outcomes to status codes. Stores scope queries to the actor and serialize records for the response. |
+| [routes/profile/](src/routes/profile), [routes/teams/](src/routes/teams), [routes/matches/](src/routes/matches), [routes/tournaments/](src/routes/tournaments) | Router factories accept a store. Routers validate HTTP input and map outcomes to status codes. Stores scope queries to the actor and serialize records for the response. |
 | [db/schema.ts](src/db/schema.ts) and [drizzle/](drizzle) | Table definitions and versioned SQL migrations. [db/index.ts](src/db/index.ts) creates the connection pool. |
 
-Protected routes take the verified user ID from `res.locals.userId`. Team and match routes look up the current account role on each request. A manager's update must also match the team's current owner in the database. Demoting a manager takes effect on the next request, even with the same token.
+Protected routes take the verified user ID from `res.locals.userId`. Team, match, and tournament routes look up the current account role on each request. Managers can edit tournaments they organize and teams or matches for teams they own. Demoting a manager takes effect on the next request, even with the same token.
 
 ## Mounted routes
 
@@ -49,10 +49,7 @@ Protected routes take the verified user ID from `res.locals.userId`. Team and ma
 | `/api/me/profile` | GET or PATCH the caller's profile. A missing profile returns 404. | [Profile fields and responses](src/routes/profile/INTEGRATION.md) |
 | `/api/teams` | List, read by ID, create, and update. The roster path is reserved for future use. | [Team endpoints and ownership](src/routes/teams/INTEGRATION.md) |
 | `/api/matches` | List by date range, read by ID, create, edit, delete, replace or clear results. | [Match endpoints, status conflicts, and locking](src/routes/matches/README.md) |
-
-## Tournaments (PBI 15)
-
-The [tournament API handoff](docs/tournaments.md) defines the planned routes for PBI #42.
+| `/api/tournaments` | List all events, read by ID, publish, and edit as the organizer. | [Tournament API and integration examples](docs/tournaments.md) |
 
 ## Authentication
 
@@ -76,4 +73,4 @@ For sample teams, run `bun run db:seed`. Fixture accounts have disabled logins. 
 
 ## Verification
 
-Run `bun run test`, `bun run typecheck`, and `bun run build` from this package. HTTP tests use Node's test runner and signed test tokens. Store stubs cover HTTP behavior. Disposable PGlite databases exercise migrations, constraints, and team/match persistence. PGlite serializes transactions, so cross-connection lock behavior requires PostgreSQL.
+Run `bun run test`, `bun run typecheck`, and `bun run build` from this package. HTTP tests use Node's test runner and signed test tokens. Store stubs cover HTTP behavior. Disposable PGlite databases exercise migrations, constraints, and team, match, and tournament persistence. PGlite serializes transactions, so cross-connection lock behavior requires PostgreSQL.

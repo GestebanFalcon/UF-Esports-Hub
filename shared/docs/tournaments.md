@@ -1,6 +1,6 @@
 # Tournament listings
 
-A tournament is a public event listing for signed-in Hub users. A manager can publish one without owning a team or scheduling a match. This specification and the shared schemas are the handoff from [#37](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/37) to the [pages in #41](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/41) and the [planned HTTP routes in #42](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/42). Import the contracts from `@uf-esports-hub/shared`. [Tournament module](../src/tournament.ts)
+A tournament is a public event listing for signed-in Hub users. A manager can publish one without owning a team or scheduling a match. This specification and the shared schemas are the handoff from [#37](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/37) to the [pages in #41](https://github.com/GestebanFalcon/UF-Esports-Hub/issues/41) and the [mounted tournament API](../../backend/docs/tournaments.md). Import the contracts from `@uf-esports-hub/shared`. [Tournament module](../src/tournament.ts)
 
 ## Editable fields
 
@@ -25,7 +25,7 @@ Any signed-in account can read the list and detail. On create, the server takes 
 
 Capture one instant per response and use it for both ordering and serialization. List all events whose end is still ahead together, ordered by `startsAt ASC, id ASC`. Append completed events ordered by `endsAt DESC, id ASC`. A reschedule can move a listing between groups. The list takes an empty query, returns the entire history, and rejects unknown parameters with 400.
 
-## Planned HTTP contract
+## HTTP contract
 
 | Method and shared path | Body and success |
 | --- | --- |
