@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
@@ -7,7 +10,6 @@ import { and, asc, eq, gte, lt } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { matchFieldLimits, matchRecordSchema, matchSchema, toMatch } from '@uf-esports-hub/shared';
-import { migrateThrough } from './helpers/migrate-through.js';
 import { matches } from '../src/db/schema.js';
 
 const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
@@ -183,8 +185,19 @@ test('match migrations and constraints on disposable PostgreSQL (PGlite)', async
 test('match migration upgrades a populated role-enabled database without rewriting its data', async (t) => {
   const pg = new PGlite();
   const db = drizzle(pg);
-  t.after(() => pg.close());
-  await migrateThrough(db, 4);
+  const previousFolder = await mkdtemp(path.join(tmpdir(), 'uf-esports-before-matches-'));
+  t.after(async () => {
+    await pg.close();
+    await rm(previousFolder, { recursive: true, force: true });
+  });
+  const journal = JSON.parse(readFileSync(path.join(migrationsFolder, 'meta/_journal.json'), 'utf8'));
+  const previousEntries = journal.entries.filter((entry: { idx: number }) => entry.idx < 5);
+  await mkdir(path.join(previousFolder, 'meta'));
+  await writeFile(path.join(previousFolder, 'meta/_journal.json'), JSON.stringify({ ...journal, entries: previousEntries }));
+  for (const entry of previousEntries) {
+    await writeFile(path.join(previousFolder, `${entry.tag}.sql`), readFileSync(path.join(migrationsFolder, `${entry.tag}.sql`)));
+  }
+  await migrate(db, { migrationsFolder: previousFolder });
   await pg.exec(teamSeed);
   await pg.query("UPDATE users SET role = 'manager' WHERE id = $1", ['70000000-0000-4000-8000-000000000001']);
   await pg.query('UPDATE teams SET description = $1 WHERE id = $2', ['Saved description', teamId]);
@@ -195,9 +208,9 @@ test('match migration upgrades a populated role-enabled database without rewriti
   }
 
   assert.equal((await pg.query('SELECT * FROM drizzle.__drizzle_migrations')).rows.length, 5);
-  await migrateThrough(db, 5);
-  await migrateThrough(db, 5);
-  assert.equal((await pg.query('SELECT * FROM drizzle.__drizzle_migrations')).rows.length, 6);
+  await migrate(db, { migrationsFolder });
+  await migrate(db, { migrationsFolder });
+  assert.equal((await pg.query('SELECT * FROM drizzle.__drizzle_migrations')).rows.length, journal.entries.length);
 
   for (const [index, table] of existingTables.entries()) {
     assert.deepEqual((await pg.query(`SELECT * FROM ${table} ORDER BY 1, 2`)).rows, before[index]);

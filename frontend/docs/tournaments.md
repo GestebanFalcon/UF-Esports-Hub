@@ -1,6 +1,6 @@
 # Tournament pages
 
-PBI #41 owns the signed-in browsing and management pages. Use the [shared tournament specification](../../shared/docs/tournaments.md) for editable fields, status, list ordering, and permissions.
+PBI #41 owns the signed-in browsing and management pages. These are the expected interactions for implementation.
 
 | Page | What the user can do |
 | --- | --- |
